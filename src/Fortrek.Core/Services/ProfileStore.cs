@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Fortrek.Core.Model;
 
@@ -30,10 +31,13 @@ public sealed class AppOptions
 
 public sealed class ProfileDocument
 {
-    public int Version { get; set; } = 1;
+    public const int CurrentVersion = 2;
+    public int Version { get; set; } = CurrentVersion;
     public string Device { get; set; } = "Fortrek 3554:F5D5";
     public AppOptions Options { get; set; } = new();
     public List<Profile> Profiles { get; set; } = [];
+    /// <summary>Macro library (independent of profiles); assigning one to a button copies it into the profile.</summary>
+    public List<MacroRecord> Macros { get; set; } = [];
 }
 
 public static class ProfileStore
@@ -55,7 +59,7 @@ public static class ProfileStore
         try
         {
             if (File.Exists(FilePath))
-                return Normalize(JsonSerializer.Deserialize<ProfileDocument>(File.ReadAllText(FilePath), Json));
+                return Parse(File.ReadAllText(FilePath));
         }
         catch (Exception)
         {
@@ -76,14 +80,58 @@ public static class ProfileStore
     public static void Export(ProfileDocument doc, string path) => File.WriteAllText(path, JsonSerializer.Serialize(doc, Json));
 
     public static ProfileDocument Import(string path) =>
-        Normalize(JsonSerializer.Deserialize<ProfileDocument>(File.ReadAllText(path), Json)
-                  ?? throw new InvalidDataException("Arquivo de backup vazio."));
+        Parse(File.ReadAllText(path));
+
+    /// <summary>Deserializes a document, migrating older versions first.</summary>
+    public static ProfileDocument Parse(string json)
+    {
+        var node = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Arquivo de perfis vazio.");
+        Migrate(node);
+        return Normalize(node.Deserialize<ProfileDocument>(Json));
+    }
+
+    /// <summary>
+    /// v1 → v2: the same flash bytes got their real names (main light is the 0xA0 block, 0x4C.. is the DPI indicator).
+    /// Values are moved to the new property names unchanged.
+    /// </summary>
+    private static void Migrate(JsonObject doc)
+    {
+        var version = doc["version"]?.GetValue<int>() ?? 1;
+        if (version >= 2) return;
+        foreach (var p in doc["profiles"]?.AsArray() ?? [])
+        {
+            if (p?["settings"] is not JsonObject st) continue;
+            JsonNode? Take(string n) { var v = st[n]; st.Remove(n); return v; }
+            bool Flag(JsonNode? v) => v is not null && (v.GetValueKind() == JsonValueKind.True || (v.GetValueKind() == JsonValueKind.Number && v.GetValue<int>() != 0));
+            var oldLightMode = Take("lightMode"); var oldBright = Take("lightBrightness"); var oldSpeed = Take("lightSpeed");
+            var oldOption = Take("lightOption"); Take("lightColor");
+            var mainMode = Take("dpiLightMode"); var mainColor = Take("dpiLightColor");
+            var mainSpeed = Take("dpiLightParamA"); var mainBright = Take("dpiLightParamB"); var mainOn = Take("dpiLightEnabled");
+            if (mainMode is not null) st["lightMode"] = mainMode.DeepClone();
+            if (mainColor is not null) st["lightColor"] = mainColor.DeepClone();
+            if (mainSpeed is not null) st["lightSpeed"] = mainSpeed.DeepClone();
+            if (mainBright is not null) st["lightBrightness"] = mainBright.DeepClone();
+            st["lightOn"] = mainOn is null || Flag(mainOn);
+            if (oldLightMode is not null) st["dpiLightMode"] = oldLightMode.DeepClone();
+            if (oldBright is not null) st["dpiLightBrightness"] = oldBright.DeepClone();
+            if (oldSpeed is not null) st["dpiLightSpeed"] = oldSpeed.DeepClone();
+            st["dpiLightOn"] = Flag(oldOption);
+            if (Take("lightOffTime") is { } hp) st["highPerformanceTime"] = hp.DeepClone();
+            st["lightOffWhileMoving"] = Flag(Take("unknownB3"));
+            st["highPerformance"] = Flag(Take("unknownB5"));
+            if (Take("unknownB9") is { } sm) st["sensorMode"] = sm.DeepClone();
+            Take("unknownBB");
+        }
+        doc["version"] = ProfileDocument.CurrentVersion;
+    }
 
     private static ProfileDocument Normalize(ProfileDocument? doc)
     {
         doc ??= new ProfileDocument();
         doc.Options ??= new AppOptions();
         doc.Profiles ??= [];
+        doc.Macros ??= [];
+        doc.Version = ProfileDocument.CurrentVersion;
         if (doc.Profiles.Count == 0) doc.Profiles.Add(new Profile());
         foreach (var p in doc.Profiles)
         {
@@ -93,6 +141,8 @@ public static class ProfileStore
             if (p.Settings.Dpi is not { Length: MouseSettings.DpiSlots }) p.Settings.Dpi = new MouseSettings().Dpi;
             if (p.Settings.DpiColors is not { Length: MouseSettings.DpiSlots }) p.Settings.DpiColors = new RgbColor[MouseSettings.DpiSlots];
             if (p.Settings.Buttons is not { Length: MouseSettings.ButtonSlots }) p.Settings.Buttons = new ButtonAction[MouseSettings.ButtonSlots];
+            if (p.Settings.Combos is not { Length: MouseSettings.ButtonSlots }) p.Settings.Combos = new KeyCombo?[MouseSettings.ButtonSlots];
+            if (p.Settings.Macros is not { Length: MouseSettings.ButtonSlots }) p.Settings.Macros = new MacroRecord?[MouseSettings.ButtonSlots];
         }
         if (doc.Profiles.All(p => p.Name != doc.Options.DefaultProfile))
             doc.Options.DefaultProfile = doc.Profiles[0].Name;

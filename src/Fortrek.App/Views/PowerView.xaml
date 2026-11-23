@@ -65,6 +65,22 @@
                         </StackPanel>
                         <ComboBox Grid.Column="1" ItemsSource="{Binding SleepTimes}" SelectedItem="{Binding SleepTime}" DisplayMemberPath="Name" />
                     </Grid>
+                    <TextBlock Text="Também apaga as luzes quando o mouse fica parado por esse tempo." Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                    <TextBlock Text="Modo alto desempenho" Style="{StaticResource H2}" Margin="0,22,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HighPerformance}">
+                            <StackPanel>
+                                <TextBlock Text="Manter o sensor em alto desempenho" />
+                                <TextBlock Text="Resposta máxima logo após parar o mouse, com mais consumo de bateria." Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </CheckBox>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding HighPerformanceTimes}" SelectedItem="{Binding HighPerformanceTime}"
+                                  DisplayMemberPath="Name" IsEnabled="{Binding HighPerformance}" VerticalAlignment="Center" />
+                    </Grid>
                 </StackPanel>
             </Border>
         </StackPanel>

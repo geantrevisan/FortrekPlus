@@ -91,7 +91,18 @@ public class FlashLayoutTests
         Assert.Equal(ButtonAction.DpiLoop, s.Buttons[5]);
         Assert.Equal(8, s.DebounceMs);
         Assert.Equal(6, s.SleepTime);
+        // main light = 0xA0 block: rainbow stream, magenta, speed 7, brightness 9, on (0xA7)
+        Assert.True(s.LightOn);
+        Assert.Equal(1, s.LightMode);
         Assert.Equal(new RgbColor(0xFF, 0, 0xFF), s.LightColor);
+        Assert.Equal(7, s.LightSpeed);
+        Assert.Equal(9, s.LightBrightness);
+        // DPI indicator = 0x4C..0x53: breathing, brightness 128, speed 3, off
+        Assert.False(s.DpiLightOn);
+        Assert.Equal(2, s.DpiLightMode);
+        Assert.Equal(128, s.DpiLightBrightness);
+        Assert.Equal(3, s.DpiLightSpeed);
+        Assert.Equal(ButtonAction.RateSwitch, s.Buttons[8]);
     }
 
     [Fact]
@@ -116,11 +127,13 @@ public class FlashLayoutTests
     public void Unknown_region_is_never_written()
     {
         var s = FlashLayout.Decode(Dump, _codec);
-        s.LightMode = 0;
+        s.LightOn = false;
+        s.DpiLightOn = true;
         s.Buttons[3] = ButtonAction.Disabled;
         var img = FlashLayout.Encode(s, _codec, Dump);
-        Assert.Equal(Dump.AsSpan(0x58, 8).ToArray(), img.AsSpan(0x58, 8).ToArray());
-        Assert.DoesNotContain(FlashLayout.ChangedGroups(Dump, img), g => g.Address is >= 0x58 and < 0x60);
+        Assert.Equal(Dump.AsSpan(0x54, 12).ToArray(), img.AsSpan(0x54, 12).ToArray());
+        Assert.Equal(Dump.AsSpan(0xBB, 2).ToArray(), img.AsSpan(0xBB, 2).ToArray());
+        Assert.DoesNotContain(FlashLayout.ChangedGroups(Dump, img), g => g.Address is >= 0x54 and < 0x60 or 0xBB);
     }
 
     [Fact]
@@ -132,5 +145,61 @@ public class FlashLayoutTests
             if (len == 2) Assert.Equal(CompxChecksum.Pair(img[a]), img[a + 1]);
             else Assert.Equal(CompxChecksum.Compute(img, a, a + len - 1), img[a + len - 1]);
         }
+    }
+}
+
+public class KeyTableTests
+{
+    [Fact]
+    public void Ctrl_C_combo_matches_the_vendor_encoding()
+    {
+        var bytes = KeyTables.EncodeCombo(new KeyCombo([new(KeyKind.Modifier, 0x01), new(KeyKind.Key, 0x06)]));
+        var body = new byte[] { 0x04, 0x80, 0x01, 0x00, 0x81, 0x06, 0x00, 0x41, 0x06, 0x00, 0x40, 0x01, 0x00 };
+        Assert.Equal([.. body, CompxChecksum.Compute(body, 0, body.Length)], bytes);
+    }
+
+    [Fact]
+    public void Media_stop_matches_the_vendor_preset()
+    {
+        var bytes = KeyTables.EncodeCombo(new KeyCombo([new(KeyKind.Consumer, 0xB7)]));
+        Assert.Equal(new byte[] { 0x02, 0x82, 0xB7, 0x00, 0x42, 0xB7, 0x00 }, bytes[..7]);
+        Assert.Equal(8, bytes.Length);
+    }
+
+    [Fact]
+    public void Combo_round_trips_and_rejects_bad_checksum()
+    {
+        var combo = new KeyCombo([new(KeyKind.Modifier, 0x01), new(KeyKind.Modifier, 0x02), new(KeyKind.Key, 0x29)]);
+        var bytes = KeyTables.EncodeCombo(combo);
+        Assert.Equal(combo, KeyTables.DecodeCombo([.. bytes, 0xFF, 0xFF]));
+        bytes[^1]++;
+        Assert.Null(KeyTables.DecodeCombo(bytes));
+    }
+
+    [Fact]
+    public void Macro_round_trips_with_name_outside_checksum()
+    {
+        var m = new MacroRecord
+        {
+            Name = "Recarga rápida",
+            Events = [new(true, KeyKind.Key, 0x15, 30), new(false, KeyKind.Key, 0x15, 0)],
+        };
+        var bytes = KeyTables.EncodeMacro(m);
+        Assert.Equal(0x21 + 10, bytes.Length);
+        Assert.Equal(2, bytes[0x1F]);
+        Assert.Equal(new byte[] { 0x81, 0x15, 0x00, 0x00, 30 }, bytes[0x20..0x25]);
+        Assert.Equal(CompxChecksum.Compute(bytes, 0x1F, bytes.Length - 1), bytes[^1]);
+        var back = KeyTables.DecodeMacro(bytes)!;
+        Assert.Equal("Recarga rapida", back.Name);
+        Assert.Equal(m.Events, back.Events);
+    }
+
+    [Fact]
+    public void Virtual_keys_map_to_hid_usages()
+    {
+        Assert.Equal(new KeyStroke(KeyKind.Key, 0x04), KeyNames.FromVirtualKey(0x41));
+        Assert.Equal(new KeyStroke(KeyKind.Key, 0x3A), KeyNames.FromVirtualKey(0x70));
+        Assert.Equal(new KeyStroke(KeyKind.Modifier, 0x01), KeyNames.FromVirtualKey(0xA3, combo: true));
+        Assert.Equal(new KeyStroke(KeyKind.Modifier, 0x10), KeyNames.FromVirtualKey(0xA3));
     }
 }

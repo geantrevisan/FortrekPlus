@@ -1,51 +1,162 @@
 <UserControl x:Class="Fortrek.App.Views.MacrosView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,22,28,12" MaxWidth="860" HorizontalAlignment="Left">
+    <Grid Margin="28,22,28,12" DataContext="{Binding Macros}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel>
             <TextBlock Text="Macros" Style="{StaticResource H1}" />
-            <TextBlock Text="Sequências de teclas e atalhos atribuídos aos botões do mouse." Style="{StaticResource Caption}" Margin="0,0,0,18" />
-
-            <Border Style="{StaticResource CardBorder}" Background="#1F1A10" BorderBrush="#4A3A1C">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="20" Foreground="{StaticResource Warn}" Margin="0,2,16,0" VerticalAlignment="Top" />
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="Em validação" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                        <TextBlock TextWrapping="Wrap" LineHeight="20">
-                            O formato em que o mouse guarda macros e atalhos de teclado ainda não foi confirmado no hardware.
-                            Gravar um formato errado pode deixar um botão sem função até restaurar o padrão de fábrica,
-                            por isso esta função fica desativada até a validação.
-                        </TextBlock>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Style="{StaticResource CardBorder}">
-                <StackPanel>
-                    <TextBlock Text="Como ajudar a validar" Style="{StaticResource H2}" />
-                    <TextBlock TextWrapping="Wrap" LineHeight="20" Foreground="{StaticResource Subtle}">
-                        1. Feche o Fortrek Plus (bandeja → Sair).<LineBreak />
-                        2. Rode o monitor: <Run Text="Fortrek.Probe watch 720 full" FontFamily="Consolas" Foreground="{StaticResource Text}" /><LineBreak />
-                        3. No programa original da Fortrek, grave uma macro simples (ex.: tecla A) em um botão lateral e aplique.<LineBreak />
-                        4. Repita com um atalho (ex.: Ctrl+C). O arquivo watch_log.txt registra o que mudou na memória do mouse.
-                    </TextBlock>
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource CardBorder}">
-                <StackPanel>
-                    <TextBlock Text="Disponível hoje" Style="{StaticResource H2}" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}" Margin="0,0,0,12">
-                        Na página Botões você já pode atribuir clique, rolagem, DPI, mídia, desativar botões e alternar a iluminação.
-                    </TextBlock>
-                    <Button Style="{StaticResource AccentOutlineButton}" Content="Ir para Botões" HorizontalAlignment="Left"
-                            Command="{Binding NavigateCommand}" CommandParameter="2" />
-                </StackPanel>
-            </Border>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,18" TextWrapping="Wrap"
+                       Text="Grave sequências de teclas e depois atribua a macro a um botão na página Botões. A macro fica gravada no mouse e funciona em qualquer computador." />
         </StackPanel>
-    </ScrollViewer>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" MaxWidth="720" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Library -->
+            <Border Style="{StaticResource CardBorder}" Margin="0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                        <Button Style="{StaticResource AccentOutlineButton}" Command="{Binding NewCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Margin="0,0,8,0" Foreground="{StaticResource Accent}" />
+                                <TextBlock Text="Nova macro" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" ToolTip="Excluir macro">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Nenhuma macro ainda. Clique em “Nova macro”." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                    <ListBox ItemsSource="{Binding Library}" SelectedItem="{Binding Selected}" Style="{StaticResource PlainList}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="2,4">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE765;" FontSize="13" Margin="0,0,10,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Editor -->
+            <Border Grid.Column="2" Style="{StaticResource CardBorder}" Margin="0" IsEnabled="{Binding HasSelection}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Nome" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" MaxLength="30"
+                                 ToolTip="Até 30 caracteres, sem acentos (o mouse guarda o nome em texto simples)" />
+                    </Grid>
+
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button Command="{Binding ToggleRecordCommand}" Click="Record_Click" MinWidth="140">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource Danger}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE7C8;" FontSize="12" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding RecordLabel}" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding RecordDelays}">
+                                <TextBlock Text="Gravar tempos reais" />
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Margin="14,0,0,0"
+                                        Visibility="{Binding RecordDelays, Converter={StaticResource InverseBoolToVis}}">
+                                <TextBlock Text="atraso fixo" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBox Width="60" Text="{Binding FixedDelay}" HorizontalContentAlignment="Right" />
+                                <TextBlock Text="ms" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Button Grid.Column="2" Content="Limpar" Command="{Binding ClearCommand}" />
+                    </Grid>
+
+                    <!-- Focus target while recording -->
+                    <Border x:Name="RecordPad" DockPanel.Dock="Top" Focusable="True" CornerRadius="10" Padding="14,12" Margin="0,0,0,12"
+                            Background="#0F1A17" BorderThickness="1.5"
+                            PreviewKeyDown="Pad_KeyDown" PreviewKeyUp="Pad_KeyUp" MouseDown="Pad_MouseDown">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="#1E3A31" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource Danger}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Clique em Gravar e digite a sequência. Clique em Parar gravação ao terminar." />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                                <Setter Property="Text" Value="● Gravando… digite a sequência (máx. 70 eventos)" />
+                                                <Setter Property="Foreground" Value="{StaticResource Danger}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Text="O tempo de cada linha é a espera depois daquele passo. Edite os valores ou remova passos; as mudanças são regravadas no mouse se a macro estiver em algum botão." />
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Steps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="30" />
+                                            <ColumnDefinition Width="40" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Arrow}" Foreground="{StaticResource Accent}" FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Action}" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="2" Text="{Binding DelayMs, UpdateSourceTrigger=LostFocus}" HorizontalContentAlignment="Right" Padding="6,3" />
+                                        <TextBlock Grid.Column="3" Text="ms" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                        <Button Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Remover passo"
+                                                Command="{Binding DataContext.RemoveStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
 </UserControl>

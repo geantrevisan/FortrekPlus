@@ -25,36 +25,64 @@ Reconstruído a partir do `HIDUsb.dll` / `Loyal Fortrek.exe` originais e validad
 
 Valores simples são pares `(v, 0x55-v)`; grupos terminam com `0x55 - soma(grupo)`.
 
-| endereço | conteúdo | confiança |
-|----------|----------|-----------|
-| 0x00 | taxa: 1=1000, 2=500, 4=250, 8=125, 0x10=2000, 0x20=4000, 0x40=8000 Hz | alta |
-| 0x02 | número de estágios de DPI | alta |
-| 0x04 | estágio ativo (o botão de DPI do mouse altera) | alta |
-| 0x06, 0x08 | desconhecido (preservado) | — |
-| 0x0A | LOD: 1=1 mm, 2=2 mm, 3=0,7 mm | média |
-| 0x0C+4i | DPI i: `[raw, raw, flags, chk]` (ver `DpiCodec`) | alta |
-| 0x2C+4i | cor do estágio i: `[R, G, B, chk]` | alta |
-| 0x4C/4E/50 | modo de luz (0–6), brilho (0–255), velocidade | alta/média |
-| 0x52 | desconhecido (preservado na prática) | — |
-| 0x54 | cor da luz `[R,G,B,chk]` (modo “respiração de cor única”) | média |
-| 0x58–0x5F | desconhecido — nunca gravado | — |
-| 0x60+4i | 16 funções de botão `[tipo, p1, p2, chk]` | alta (tipos 1, 2), média (demais) |
-| 0xA0 | indicador de DPI: `[modo, R, G, B, a, b, chk]` | média |
-| 0xA7 | flag (1) | baixa |
-| 0xA9 | debounce (ms) | alta |
-| 0xAB / 0xAF / 0xB1 | motion sync / angle snap / ripple | média (ordem das labels do app original) |
-| 0xAD | suspensão em unidades de 10 s | alta |
-| 0xB7 | apagar luz em repouso, unidades de 10 s | alta |
-| 0xB3, 0xB5, 0xB9, 0xBB | desconhecidos (preservados) | — |
+Os nomes vêm de `FunctionSet::Set*` (exe, com o `Loyal.pdb`) e da rotina de atualização do `HIDUsb.dll`.
 
-Atalhos de teclado em `0x100 + 0x20*i`, macros em `0x300 + 0x180*i` (formato ainda não validado).
+| endereço | conteúdo | origem |
+|----------|----------|--------|
+| 0x00 | taxa: 1=1000, 2=500, 4=250, 8=125, 0x10=2000, 0x20=4000, 0x40=8000 Hz | SetReportRate |
+| 0x02 | número de estágios de DPI | SetMaxDPI |
+| 0x04 | estágio ativo (o botão de DPI do mouse altera) | SetCurrentDPI |
+| 0x06, 0x08 | X/Y spindown (sem tela no app original; preservados) | SetX/YSpindown |
+| 0x0A | LOD: 1=1 mm, 2=2 mm, 3=0,7 mm | SetSilenceHeight |
+| 0x0C+4i | DPI i: `[raw, raw, flags, chk]` (ver `DpiCodec`) | |
+| 0x2C+4i | cor do estágio i: `[R, G, B, chk]` | |
+| 0x4C | indicador de DPI: efeito 1 estável, 2 respirando | SetDPIEffect |
+| 0x4E | indicador de DPI: brilho (passos 16,30,60,90,128,150,180,210,230,255) | SetDPIBrightness |
+| 0x50 | indicador de DPI: velocidade 1–5 | SetDPIBreathSpeed |
+| 0x52 | indicador de DPI ligado (0/1) | SetDPIEffect |
+| 0x54–0x5F | não usados pelo app/DLL (preservados) | — |
+| 0x60+4i | 16 funções de botão `[tipo, p1, p2, chk]` | SetKeyFunction |
+| 0xA0 | luz principal: `[modo 1–6, R, G, B, velocidade 0–9, brilho 0–9, chk]` | SetLightMode/Color/Speed/Brightness |
+| 0xA7 | luz principal ligada (0/1) | SetLightMode |
+| 0xA9 | debounce (ms) | SetDebounceTime |
+| 0xAB | motion sync | SetMotionSync |
+| 0xAD | suspensão / apagar luz parado, unidades de 10 s | SetLightOffTime |
+| 0xAF | angle snapping | SetAngleSnapping |
+| 0xB1 | ripple control | SetRipple |
+| 0xB3 | apagar luz ao mover | SetMoveOffLed |
+| 0xB5 | modo alto desempenho ligado | SetSensorSleepSwitch |
+| 0xB7 | duração do alto desempenho, unidades de 10 s | SetSensorSleepTime |
+| 0xB9 | modo do sensor (0–2, preservado) | SetSensorMode |
+| 0xBB | não usado (preservado) | — |
 
-### Tipos de botão
+### Tipos de botão (`SetKeyFunction`)
 
-`1` botão do mouse (`p1`: 1 esq, 2 dir, 4 meio, 8 voltar, 0x10 avançar) ·
-`2` DPI (`p1`: 1 ciclo, 2 +, 3 −) · `3` travar DPI · `4` tecla de disparo · `5` combinação de teclas ·
-`7` desativar · `8` rolagem · `9` luz liga/desliga · `0x0A` multimídia (`p1` = usage consumer) · `0x0B` taxa/perfil.
-Os tipos 3, 4, 5, 8 e 0x0B ainda precisam ser confirmados comparando dumps.
+| tipo | função | parâmetros |
+|------|--------|-----------|
+| 0x00 | desativado | |
+| 0x01 | botão do mouse | p1: 1 esq, 2 dir, 4 meio, 8 voltar, 0x10 avançar |
+| 0x02 | DPI | p1: 1 ciclo, 2 +, 3 − (ordem inferida) |
+| 0x03 | rolagem horizontal | p1: 1 esquerda, 2 direita |
+| 0x05 | atalho de teclado / mídia | entrada da tabela de atalhos com o mesmo índice |
+| 0x06 | macro | p1 = índice do registro, p2 = repetições 1–250 (0xFD–0xFF = modos especiais, não mapeados) |
+| 0x07 | trocar taxa de atualização | |
+| 0x08 | liga/desliga luz | p1: 0 tudo, 1 indicador DPI, 3 logo, 4 faixa |
+| 0x09 | trocar perfil | |
+| 0x0A | travar DPI | p1 = código do sensor (não usado pelo Fortrek Plus) |
+| 0x0B | rolagem vertical | p1: 1 cima, 2 baixo |
+
+## Atalhos de teclado (0x100 + 0x20·i)
+
+`[n, (flag|tipo, códigoLo, códigoHi) × n, chk]` com `n = 2 × teclas` (máx. 3 teclas) e `chk = 0x55 − soma(n..último evento)`.
+Flag 0x80 = pressionar, 0x40 = soltar; teclas são pressionadas em ordem e soltas na ordem inversa.
+Tipo 0 = modificador (bit HID: 1 Ctrl, 2 Shift, 4 Alt, 8 Win), 1 = tecla (uso HID), 2 = consumer (mídia).
+Exemplo Ctrl+C: `04 80 01 00 81 06 00 41 06 00 40 01 00 chk`.
+
+## Macros (0x300 + 0x180·i)
+
+`[tamanhoNome, nome[30], N, (flag|tipo, códigoLo, códigoHi, atrasoHi, atrasoLo) × N, chk]`, até 70 eventos.
+O checksum cobre `N` e os eventos (não o nome). Atraso em ms (big-endian) = espera depois do evento.
+Tipo 0 = modificador (1/2/4/8 esquerdo, 0x10/0x20/0x40/0x80 direito), 1 = tecla HID, 4 = botão do mouse.
 
 ## Como validar campos desconhecidos
 

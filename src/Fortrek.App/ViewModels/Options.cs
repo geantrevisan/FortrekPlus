@@ -7,6 +7,14 @@ public sealed record Option<T>(string Name, T Value)
     public override string ToString() => Name;
 }
 
+public enum ButtonChoiceKind { Simple, Media, Shortcut, Macro }
+
+/// <summary>An entry of the button-function list. Media presets and shortcuts are written as key combos (type 5).</summary>
+public sealed record ButtonChoice(string Name, ButtonAction Action, ButtonChoiceKind Kind = ButtonChoiceKind.Simple, KeyCombo? Preset = null)
+{
+    public override string ToString() => Name;
+}
+
 /// <summary>Static choice lists (names taken from the original driver's Portuguese UI).</summary>
 public static class Choices
 {
@@ -27,6 +35,7 @@ public static class Choices
         new("2 mm", 2),
     ];
 
+    /// <summary>0 is "off" (0xA7 = 0); 1..6 are the effect numbers stored at 0xA0.</summary>
     public static readonly Option<byte>[] LightModes =
     [
         new("Desligado", 0),
@@ -52,32 +61,45 @@ public static class Choices
         new("20 min", 120), new("25 min", 150), new("30 min", 180), new("35 min", 210), new("40 min", 240),
     ];
 
-    public static readonly Option<byte>[] LightOffTimes =
+    /// <summary>High-performance mode duration, units of 10 s (the options the vendor UI shows).</summary>
+    public static readonly Option<byte>[] HighPerformanceTimes =
     [
         new("30 s", 3), new("1 min", 6), new("2 min", 12), new("5 min", 30), new("10 min", 60), new("15 min", 90),
-        new("25 min", 150), new("30 min", 180), new("35 min", 210), new("40 min", 240),
     ];
 
-    public static readonly Option<ButtonAction>[] ButtonActions =
-    [
-        new("Clique esquerdo", ButtonAction.Left),
-        new("Clique direito", ButtonAction.Right),
-        new("Clique do scroll", ButtonAction.Middle),
-        new("Voltar", ButtonAction.Back),
-        new("Avançar", ButtonAction.Forward),
-        new("DPI: ciclo", ButtonAction.DpiLoop),
-        new("DPI +", ButtonAction.DpiUp),
-        new("DPI −", ButtonAction.DpiDown),
-        new("Luz liga/desliga", ButtonAction.LightToggle),
-        new("Mídia: reproduzir/pausar", ButtonAction.Media(0xCD)),
-        new("Mídia: próxima faixa", ButtonAction.Media(0xB5)),
-        new("Mídia: faixa anterior", ButtonAction.Media(0xB6)),
-        new("Mídia: parar", ButtonAction.Media(0xB7)),
-        new("Mídia: mudo", ButtonAction.Media(0xE2)),
-        new("Mídia: aumentar volume", ButtonAction.Media(0xE9)),
-        new("Mídia: abaixar volume", ButtonAction.Media(0xEA)),
-        new("Desativar", ButtonAction.Disabled),
-    ];
+    public static readonly ButtonChoice[] ButtonActions = BuildButtonActions();
+
+    private static ButtonChoice[] BuildButtonActions()
+    {
+        var list = new List<ButtonChoice>
+        {
+            new("Clique esquerdo", ButtonAction.Left),
+            new("Clique direito", ButtonAction.Right),
+            new("Clique do scroll", ButtonAction.Middle),
+            new("Voltar", ButtonAction.Back),
+            new("Avançar", ButtonAction.Forward),
+            new("DPI: ciclo", ButtonAction.DpiLoop),
+            new("DPI +", ButtonAction.DpiUp),
+            new("DPI −", ButtonAction.DpiDown),
+            new("Rolar para cima", ButtonAction.ScrollUp),
+            new("Rolar para baixo", ButtonAction.ScrollDown),
+            new("Rolar para a esquerda", ButtonAction.ScrollLeft),
+            new("Rolar para a direita", ButtonAction.ScrollRight),
+            new("Trocar taxa de atualização", ButtonAction.RateSwitch),
+            new("Trocar perfil do mouse", ButtonAction.ProfileSwitch),
+            new("Luz: liga/desliga tudo", ButtonAction.LightToggleAll),
+            new("Luz: indicador de DPI", ButtonAction.LightToggleDpi),
+            new("Luz: logo", ButtonAction.LightToggleLogo),
+            new("Luz: faixa de LED", ButtonAction.LightToggleStrip),
+            new("Atalho de teclado…", ButtonAction.Combo, ButtonChoiceKind.Shortcut),
+            new("Macro…", ButtonAction.Macro(0, 1), ButtonChoiceKind.Macro),
+        };
+        foreach (var u in KeyNames.ConsumerUsages)
+            list.Add(new($"Mídia: {KeyNames.ConsumerName(u)}", ButtonAction.Combo, ButtonChoiceKind.Media,
+                new KeyCombo([new KeyStroke(KeyKind.Consumer, u)])));
+        list.Add(new("Desativar", ButtonAction.Disabled));
+        return [.. list];
+    }
 
     public static Option<T> Nearest<T>(Option<T>[] list, T value, Func<T, double> metric) =>
         list.MinBy(o => Math.Abs(metric(o.Value) - metric(value)))!;

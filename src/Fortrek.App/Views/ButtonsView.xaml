@@ -8,17 +8,42 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="280" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Name}" Style="{StaticResource Label}" />
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="{Binding Name}" Style="{StaticResource Label}" VerticalAlignment="Center" />
                 <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name"
-                          MaxDropDownHeight="360" />
+                          MaxDropDownHeight="420" />
+
+                <!-- keyboard shortcut capture -->
+                <Grid Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Visibility="{Binding IsShortcut, Converter={StaticResource BoolToVis}}">
+                    <TextBox Text="{Binding ComboText, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="False" Cursor="Hand"
+                             PreviewKeyDown="Capture_KeyDown" PreviewKeyUp="Capture_KeyUp" LostKeyboardFocus="Capture_LostFocus"
+                             ToolTip="Clique e pressione até 3 teclas juntas (ex.: Ctrl+Shift+Esc)" />
+                </Grid>
+
+                <!-- macro choice -->
+                <Grid Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Visibility="{Binding IsMacro, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="56" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox ItemsSource="{Binding MacroLibrary}" SelectedItem="{Binding Macro}" DisplayMemberPath="Name"
+                              ToolTip="Macros criadas na página Macros" />
+                    <TextBlock Grid.Column="1" Text="repetir" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,6,0" />
+                    <TextBox Grid.Column="2" Text="{Binding Repeat, UpdateSourceTrigger=LostFocus}" HorizontalContentAlignment="Right"
+                             ToolTip="Quantas vezes a macro roda a cada clique (1 – 250)" />
+                </Grid>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left" IsEnabled="{Binding HasEditor}">
             <TextBlock Text="Botões" Style="{StaticResource H1}" />
-            <TextBlock Text="Escolha a função de cada botão. O clique esquerdo precisa continuar em algum botão."
-                       Style="{StaticResource Caption}" Margin="0,0,0,18" />
+            <TextBlock Text="Escolha a função de cada botão: cliques, DPI, rolagem, mídia, atalhos de teclado ou macros. O clique esquerdo precisa continuar em algum botão."
+                       Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,18" />
 
             <StackPanel DataContext="{Binding Editor}">
                 <Border Style="{StaticResource CardBorder}">
@@ -35,17 +60,17 @@
                         Visibility="{Binding IsChecked, ElementName=ShowExtra, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <TextBlock Text="Funções extras" Style="{StaticResource H2}" />
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,10"
-                                   Text="Posições adicionais da tabela de botões do firmware. Algumas são acionadas por combinações (ex.: DPI + scroll). Altere só se souber o que fazem." />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,10" TextWrapping="Wrap"
+                                   Text="Posições adicionais da tabela de botões do firmware. Algumas são acionadas por botões sob o mouse (ex.: troca de taxa). Altere só se souber o que fazem." />
                         <ItemsControl ItemsSource="{Binding ExtraButtons}" ItemTemplate="{StaticResource SlotRow}" />
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>
-                        <TextBlock Text="Ainda não disponível" Style="{StaticResource H2}" />
-                        <TextBlock Style="{StaticResource Caption}"
-                                   Text="Macros, combinações de teclado e tecla de disparo usam um formato que ainda está sendo validado. Funções configuradas pelo app original aparecem como “Personalizado” e são preservadas." />
+                        <TextBlock Text="Como funciona" Style="{StaticResource H2}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Atalhos e macros ficam gravados no próprio mouse e funcionam em qualquer computador, mesmo sem o Fortrek Plus aberto. Um atalho aceita até 3 teclas; uma macro aceita até 70 eventos." />
                     </StackPanel>
                 </Border>
             </StackPanel>

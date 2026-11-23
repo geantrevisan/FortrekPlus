@@ -101,15 +101,18 @@ public sealed class EditorViewModel : ObservableObject
     private bool _ripple;
     public bool Ripple { get => _ripple; set { if (Set(ref _ripple, value)) Raise(); } }
 
-    // ---------- Lighting ----------
+    // ---------- Lighting (main light: 0xA0 block + 0xA7) ----------
     public Option<byte>[] LightModes => Choices.LightModes;
-    private Option<byte> _lightMode = Choices.LightModes[2];
+    private Option<byte> _lightMode = Choices.LightModes[1];
+    private byte _storedLightMode = 1;
+    /// <summary>Option 0 ("Desligado") turns the light off and keeps the stored effect.</summary>
     public Option<byte> LightMode
     {
         get => _lightMode;
         set
         {
-            if (!Set(ref _lightMode, value)) return;
+            if (value is null || !Set(ref _lightMode, value)) return;
+            if (value.Value != 0) _storedLightMode = value.Value;
             OnPropertyChanged(nameof(LightUsesColor));
             OnPropertyChanged(nameof(LightIsOn));
             Raise();
@@ -118,29 +121,75 @@ public sealed class EditorViewModel : ObservableObject
     public bool LightUsesColor => _lightMode.Value == 2;
     public bool LightIsOn => _lightMode.Value != 0;
 
-    private int _brightness = 128;
-    public int Brightness { get => _brightness; set { if (Set(ref _brightness, Math.Clamp(value, 0, 255))) { OnPropertyChanged(nameof(BrightnessPercent)); Raise(); } } }
-    public int BrightnessPercent => (int)Math.Round(_brightness * 100 / 255.0);
+    private int _brightness = 10;
+    /// <summary>1..10 (stored 0..9).</summary>
+    public int Brightness { get => _brightness; set { if (Set(ref _brightness, Math.Clamp(value, 1, 10))) { OnPropertyChanged(nameof(BrightnessPercent)); Raise(); } } }
+    public int BrightnessPercent => _brightness * 10;
 
-    private int _speed = 3;
-    public int Speed { get => _speed; set { if (Set(ref _speed, Math.Clamp(value, 1, 5))) Raise(); } }
+    private int _speed = 8;
+    /// <summary>1..10 (stored 0..9).</summary>
+    public int Speed { get => _speed; set { if (Set(ref _speed, Math.Clamp(value, 1, 10))) Raise(); } }
 
     private Color _lightColor = Colors.Magenta;
     public Color LightColor { get => _lightColor; set { if (Set(ref _lightColor, value)) { OnPropertyChanged(nameof(LightBrush)); Raise(); } } }
     public SolidColorBrush LightBrush => Freeze(new SolidColorBrush(_lightColor));
 
-    public Option<byte>[] DpiLightModes => Choices.DpiLightModes;
-    private Option<byte> _dpiLightMode = Choices.DpiLightModes[1];
-    public Option<byte> DpiLightMode { get => _dpiLightMode; set { if (Set(ref _dpiLightMode, value)) Raise(); } }
+    private bool _lightOffWhileMoving;
+    public bool LightOffWhileMoving { get => _lightOffWhileMoving; set { if (Set(ref _lightOffWhileMoving, value)) Raise(); } }
 
-    public Option<byte>[] LightOffTimes => Choices.LightOffTimes;
-    private Option<byte> _lightOff = Choices.LightOffTimes[1];
-    public Option<byte> LightOffTime { get => _lightOff; set { if (Set(ref _lightOff, value)) Raise(); } }
+    // ---------- DPI indicator (0x4C..0x53) ----------
+    public Option<byte>[] DpiLightModes => Choices.DpiLightModes;
+    private Option<byte> _dpiLightMode = Choices.DpiLightModes[0];
+    private byte _storedDpiMode = 2;
+    public Option<byte> DpiLightMode
+    {
+        get => _dpiLightMode;
+        set
+        {
+            if (value is null || !Set(ref _dpiLightMode, value)) return;
+            if (value.Value != 0) _storedDpiMode = value.Value;
+            OnPropertyChanged(nameof(DpiLightIsOn));
+            Raise();
+        }
+    }
+    public bool DpiLightIsOn => _dpiLightMode.Value != 0;
+
+    private int _dpiBrightness = 5;
+    /// <summary>Vendor slider step 1..10.</summary>
+    public int DpiBrightness { get => _dpiBrightness; set { if (Set(ref _dpiBrightness, Math.Clamp(value, 1, 10))) Raise(); } }
+
+    private int _dpiSpeed = 3;
+    public int DpiSpeed { get => _dpiSpeed; set { if (Set(ref _dpiSpeed, Math.Clamp(value, 1, 5))) Raise(); } }
 
     // ---------- Power ----------
     public Option<byte>[] SleepTimes => Choices.SleepTimes;
     private Option<byte> _sleep = Choices.SleepTimes[2];
     public Option<byte> SleepTime { get => _sleep; set { if (Set(ref _sleep, value)) Raise(); } }
+
+    private bool _highPerformance;
+    public bool HighPerformance { get => _highPerformance; set { if (Set(ref _highPerformance, value)) Raise(); } }
+    public Option<byte>[] HighPerformanceTimes => Choices.HighPerformanceTimes;
+    private Option<byte> _hpTime = Choices.HighPerformanceTimes[1];
+    public Option<byte> HighPerformanceTime { get => _hpTime; set { if (Set(ref _hpTime, value)) Raise(); } }
+
+    // ---------- Macros ----------
+    /// <summary>Shared macro library (owned by the main view model).</summary>
+    public ObservableCollection<MacroRecord> MacroLibrary { get; set; } = [];
+    /// <summary>Raised when a macro read from the mouse is not in the library yet.</summary>
+    public event EventHandler<MacroRecord>? MacroDiscovered;
+    /// <summary>A library macro was edited: rewrite it on the mouse if a button uses it.</summary>
+    public void NotifyMacroEdited(MacroRecord m)
+    {
+        if (Buttons.Any(b => b.IsMacro && ReferenceEquals(b.Macro, m))) Raise();
+    }
+
+    internal MacroRecord ResolveLibraryMacro(MacroRecord m)
+    {
+        var found = MacroLibrary.FirstOrDefault(x => x.Equals(m));
+        if (found is not null) return found;
+        MacroDiscovered?.Invoke(this, m);
+        return MacroLibrary.FirstOrDefault(x => x.Equals(m)) ?? m;
+    }
 
     // ---------- Buttons ----------
     public ObservableCollection<ButtonSlotViewModel> Buttons { get; } = [];
@@ -177,15 +226,24 @@ public sealed class EditorViewModel : ObservableObject
             MotionSync = s.MotionSync;
             AngleSnap = s.AngleSnap;
             Ripple = s.RippleControl;
-            LightMode = Choices.LightModes.FirstOrDefault(o => o.Value == s.LightMode) ?? Choices.LightModes[0];
-            Brightness = s.LightBrightness;
-            Speed = s.LightSpeed;
+            _storedLightMode = s.LightMode is >= 1 and <= 6 ? s.LightMode : (byte)1;
+            LightMode = s.LightOn ? Choices.LightModes.First(o => o.Value == _storedLightMode) : Choices.LightModes[0];
+            Brightness = s.LightBrightness + 1;
+            Speed = s.LightSpeed + 1;
             LightColor = Color.FromRgb(s.LightColor.R, s.LightColor.G, s.LightColor.B);
-            DpiLightMode = Choices.DpiLightModes.FirstOrDefault(o => o.Value == s.DpiLightMode) ?? Choices.DpiLightModes[1];
-            LightOffTime = Choices.Nearest(Choices.LightOffTimes, s.LightOffTime, v => v);
+            LightOffWhileMoving = s.LightOffWhileMoving;
+            _storedDpiMode = s.DpiLightMode is 1 or 2 ? s.DpiLightMode : (byte)2;
+            DpiLightMode = s.DpiLightOn ? Choices.DpiLightModes.First(o => o.Value == _storedDpiMode) : Choices.DpiLightModes[0];
+            DpiBrightness = NearestStep(s.DpiLightBrightness) + 1;
+            DpiSpeed = s.DpiLightSpeed;
             SleepTime = Choices.Nearest(Choices.SleepTimes, s.SleepTime, v => v);
+            HighPerformance = s.HighPerformance;
+            HighPerformanceTime = Choices.Nearest(Choices.HighPerformanceTimes, s.HighPerformanceTime, v => v);
             for (var i = 0; i < MouseSettings.ButtonSlots; i++)
-                Buttons[i].LoadFrom(s.Buttons[i]);
+            {
+                var b = s.Buttons[i];
+                Buttons[i].LoadFrom(b, s.Combos[i], b.IsMacro && b.P1 < MouseSettings.ButtonSlots ? s.Macros[b.P1] : null);
+            }
         }
         finally
         {
@@ -210,16 +268,36 @@ public sealed class EditorViewModel : ObservableObject
         s.MotionSync = MotionSync;
         s.AngleSnap = AngleSnap;
         s.RippleControl = Ripple;
-        s.LightMode = LightMode.Value;
-        s.LightBrightness = (byte)Brightness;
-        s.LightSpeed = (byte)Speed;
+        s.LightOn = LightIsOn;
+        s.LightMode = _storedLightMode;
+        s.LightBrightness = (byte)(Brightness - 1);
+        s.LightSpeed = (byte)(Speed - 1);
         s.LightColor = new RgbColor(LightColor.R, LightColor.G, LightColor.B);
-        s.DpiLightMode = DpiLightMode.Value;
-        s.LightOffTime = LightOffTime.Value;
+        s.LightOffWhileMoving = LightOffWhileMoving;
+        s.DpiLightOn = DpiLightIsOn;
+        s.DpiLightMode = _storedDpiMode;
+        s.DpiLightBrightness = MouseSettings.DpiBrightnessSteps[DpiBrightness - 1];
+        s.DpiLightSpeed = (byte)DpiSpeed;
         s.SleepTime = SleepTime.Value;
+        s.HighPerformance = HighPerformance;
+        s.HighPerformanceTime = HighPerformanceTime.Value;
         for (var i = 0; i < MouseSettings.ButtonSlots; i++)
-            s.Buttons[i] = Buttons[i].Action;
+        {
+            var slot = Buttons[i];
+            s.Buttons[i] = slot.Action;
+            if (slot.Action.IsCombo) s.Combos[i] = slot.Combo;
+            if (slot.Action.IsMacro && slot.Macro is { } m) s.Macros[i] = m.Clone();
+        }
         return s;
+    }
+
+    private static int NearestStep(byte raw)
+    {
+        var steps = MouseSettings.DpiBrightnessSteps;
+        var best = 0;
+        for (var i = 1; i < steps.Length; i++)
+            if (Math.Abs(steps[i] - raw) < Math.Abs(steps[best] - raw)) best = i;
+        return best;
     }
 
     internal void Raise(bool explicitStage = false)
@@ -298,7 +376,10 @@ public sealed class DpiStageViewModel : ObservableObject
 public sealed class ButtonSlotViewModel : ObservableObject
 {
     private readonly EditorViewModel _owner;
-    private Option<ButtonAction> _selected = Choices.ButtonActions[0];
+    private ButtonChoice _selected = Choices.ButtonActions[0];
+    private KeyCombo? _combo;
+    private MacroRecord? _macro;
+    private int _repeat = 1;
 
     public ButtonSlotViewModel(EditorViewModel owner, int index, string name)
     {
@@ -309,43 +390,109 @@ public sealed class ButtonSlotViewModel : ObservableObject
 
     public int Index { get; }
     public string Name { get; }
-    public ObservableCollection<Option<ButtonAction>> Options { get; } = new(Choices.ButtonActions);
-    public ButtonAction Action => _selected.Value;
-    public bool IsUnassigned => _selected.Value == ButtonAction.Unassigned;
+    public ObservableCollection<ButtonChoice> Options { get; } = new(Choices.ButtonActions);
+    public ObservableCollection<MacroRecord> MacroLibrary => _owner.MacroLibrary;
 
-    public Option<ButtonAction> Selected
+    public bool IsShortcut => _selected.Kind == ButtonChoiceKind.Shortcut;
+    public bool IsMacro => _selected.Kind == ButtonChoiceKind.Macro;
+
+    /// <summary>Raw slot value written to the mouse (disabled until a shortcut/macro is actually chosen).</summary>
+    public ButtonAction Action => _selected.Kind switch
+    {
+        ButtonChoiceKind.Media or ButtonChoiceKind.Shortcut => Combo is { Keys.Count: > 0 } ? ButtonAction.Combo : ButtonAction.Disabled,
+        ButtonChoiceKind.Macro => _macro is { Events.Count: > 0 } ? ButtonAction.Macro(Index, (byte)_repeat) : ButtonAction.Disabled,
+        _ => _selected.Action,
+    };
+
+    public KeyCombo? Combo => _selected.Kind == ButtonChoiceKind.Media ? _selected.Preset : _combo;
+    public string ComboText => _combo is { Keys.Count: > 0 } c ? c.ToString() : "Clique aqui e pressione as teclas";
+
+    public MacroRecord? Macro
+    {
+        get => _macro;
+        set { if (Set(ref _macro, value)) _owner.Raise(); }
+    }
+
+    public int Repeat
+    {
+        get => _repeat;
+        set { if (Set(ref _repeat, Math.Clamp(value, 1, 250))) _owner.Raise(); }
+    }
+
+    public ButtonChoice Selected
     {
         get => _selected;
         set
         {
             if (value is null || value == _selected) return;
-            if (!_owner.ValidateButtonChange(this, value.Value))
+            var newAction = value.Kind == ButtonChoiceKind.Simple ? value.Action : ButtonAction.Combo;
+            if (!_owner.ValidateButtonChange(this, newAction))
             {
                 // bounce the combo back to the previous value
                 System.Windows.Application.Current.Dispatcher.BeginInvoke(() => OnPropertyChanged());
                 return;
             }
             _selected = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsUnassigned));
+            if (value.Kind == ButtonChoiceKind.Macro && _macro is null) _macro = MacroLibrary.FirstOrDefault();
+            RaiseAll();
             _owner.Raise();
         }
     }
 
-    internal void LoadFrom(ButtonAction a)
+    /// <summary>Called by the key-capture box with the keys held down (max 3).</summary>
+    public void SetCombo(IReadOnlyList<KeyStroke> keys)
     {
-        // drop a previous "custom" entry, then add one if this raw value is unknown
+        if (keys.Count == 0) return;
+        var c = new KeyCombo(keys);
+        if (c.Equals(_combo)) return;
+        _combo = c;
+        OnPropertyChanged(nameof(ComboText));
+        _owner.Raise();
+    }
+
+    internal void LoadFrom(ButtonAction a, KeyCombo? combo, MacroRecord? macro)
+    {
         for (var i = Options.Count - 1; i >= Choices.ButtonActions.Length; i--) Options.RemoveAt(i);
-        var opt = Options.FirstOrDefault(o => o.Value == a);
-        if (opt is null)
+        ButtonChoice? opt;
+        _combo = null;
+        _macro = null;
+        _repeat = 1;
+        if (a.IsCombo && combo is not null)
         {
-            opt = a == ButtonAction.Unassigned
-                ? new Option<ButtonAction>("Sem função", a)
-                : new Option<ButtonAction>($"Personalizado ({a})", a);
-            Options.Add(opt);
+            opt = Options.FirstOrDefault(o => o.Kind == ButtonChoiceKind.Media && combo.Equals(o.Preset));
+            if (opt is null)
+            {
+                opt = Options.First(o => o.Kind == ButtonChoiceKind.Shortcut);
+                _combo = combo;
+            }
+        }
+        else if (a.IsMacro && macro is not null && a.P2 is >= 1 and <= 250)
+        {
+            opt = Options.First(o => o.Kind == ButtonChoiceKind.Macro);
+            _macro = _owner.ResolveLibraryMacro(macro);
+            _repeat = a.P2;
+        }
+        else
+        {
+            opt = Options.FirstOrDefault(o => o.Kind == ButtonChoiceKind.Simple && o.Action == a);
+            if (opt is null)
+            {
+                // unknown value (or a macro repeat mode we don't edit yet): kept untouched
+                opt = new ButtonChoice($"Personalizado ({a})", a);
+                Options.Add(opt);
+            }
         }
         _selected = opt;
+        RaiseAll();
+    }
+
+    private void RaiseAll()
+    {
         OnPropertyChanged(nameof(Selected));
-        OnPropertyChanged(nameof(IsUnassigned));
+        OnPropertyChanged(nameof(IsShortcut));
+        OnPropertyChanged(nameof(IsMacro));
+        OnPropertyChanged(nameof(ComboText));
+        OnPropertyChanged(nameof(Macro));
+        OnPropertyChanged(nameof(Repeat));
     }
 }

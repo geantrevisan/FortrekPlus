@@ -10,7 +10,7 @@
             <StackPanel DataContext="{Binding Editor}">
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>
-                        <TextBlock Text="Efeito" Style="{StaticResource H2}" />
+                        <TextBlock Text="Efeito principal" Style="{StaticResource H2}" />
                         <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -35,54 +35,61 @@
                                 <ColumnDefinition Width="56" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Brilho" Style="{StaticResource Label}" />
-                            <Slider Grid.Column="1" Minimum="0" Maximum="255" SmallChange="5" LargeChange="25" Value="{Binding Brightness}" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Brightness}" />
                             <TextBlock Grid.Column="2" Style="{StaticResource Label}" HorizontalAlignment="Right">
                                 <Run Text="{Binding BrightnessPercent, Mode=OneWay}" /><Run Text="%" />
                             </TextBlock>
                         </Grid>
-                        <Grid IsEnabled="{Binding LightIsOn}">
+                        <Grid Margin="0,0,0,14" IsEnabled="{Binding LightIsOn}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="260" />
                                 <ColumnDefinition Width="56" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Velocidade" Style="{StaticResource Label}" />
-                            <Slider Grid.Column="1" Minimum="1" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Speed}" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Speed}" />
                             <TextBlock Grid.Column="2" Text="{Binding Speed}" Style="{StaticResource Label}" HorizontalAlignment="Right" />
                         </Grid>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LightOffWhileMoving}" IsEnabled="{Binding LightIsOn}">
+                            <StackPanel>
+                                <TextBlock Text="Apagar as luzes enquanto o mouse se move" />
+                                <TextBlock Text="O LED só acende com o mouse parado; economiza bateria durante o uso." Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </CheckBox>
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>
                         <TextBlock Text="Indicador de DPI" Style="{StaticResource H2}" />
-                        <Grid>
+                        <TextBlock Text="Luz que mostra a cor do estágio de DPI atual." Style="{StaticResource Caption}" Margin="0,0,0,12" />
+                        <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="260" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="Efeito de luz do DPI" Style="{StaticResource Label}" />
-                                <TextBlock Text="Como o LED de DPI se comporta." Style="{StaticResource Caption}" />
-                            </StackPanel>
+                            <TextBlock Text="Efeito" Style="{StaticResource Label}" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding DpiLightModes}" SelectedItem="{Binding DpiLightMode}" DisplayMemberPath="Name" />
                         </Grid>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource CardBorder}">
-                    <StackPanel>
-                        <TextBlock Text="Economia" Style="{StaticResource H2}" />
-                        <Grid>
+                        <Grid Margin="0,0,0,14" IsEnabled="{Binding DpiLightIsOn}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="56" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="Apagar luzes em repouso após" Style="{StaticResource Label}" />
-                                <TextBlock Text="Desligar o LED cedo aumenta bastante a duração da bateria." Style="{StaticResource Caption}" />
-                            </StackPanel>
-                            <ComboBox Grid.Column="1" ItemsSource="{Binding LightOffTimes}" SelectedItem="{Binding LightOffTime}" DisplayMemberPath="Name" />
+                            <TextBlock Text="Brilho" Style="{StaticResource Label}" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding DpiBrightness}" />
+                            <TextBlock Grid.Column="2" Text="{Binding DpiBrightness}" Style="{StaticResource Label}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Grid IsEnabled="{Binding DpiLightIsOn}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="56" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Velocidade da respiração" Style="{StaticResource Label}" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding DpiSpeed}" />
+                            <TextBlock Grid.Column="2" Text="{Binding DpiSpeed}" Style="{StaticResource Label}" HorizontalAlignment="Right" />
                         </Grid>
                     </StackPanel>
                 </Border>

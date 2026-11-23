@@ -61,6 +61,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _applying;
 
     public EditorViewModel Editor { get; }
+    public ObservableCollection<MacroRecord> MacroLibrary { get; }
+    public MacroEditorViewModel Macros { get; }
     public ObservableCollection<ProfileViewModel> Profiles { get; } = [];
     public ObservableCollection<string> RunningApps { get; } = [];
     public AppOptions Options => _doc.Options;
@@ -88,6 +90,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             _applyTimer.Start();
         };
         Editor.ValidationMessage += (_, m) => StatusMessage = m;
+        MacroLibrary = new ObservableCollection<MacroRecord>(_doc.Macros);
+        Editor.MacroLibrary = MacroLibrary;
+        // a macro found on the mouse that the library doesn't have yet (e.g. made by the original app)
+        Editor.MacroDiscovered += (_, m) => MacroLibrary.Add(m.Clone());
+        Macros = new MacroEditorViewModel(MacroLibrary, Save, Editor.NotifyMacroEdited);
 
         _applyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _applyTimer.Tick += async (_, _) => { _applyTimer.Stop(); await CommitEditsAsync(); };
@@ -628,6 +635,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public void Save()
     {
         foreach (var p in Profiles) p.SyncApps();
+        _doc.Macros = [.. MacroLibrary];
         try
         {
             ProfileStore.Save(_doc);
@@ -687,6 +695,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _doc.Options.DefaultProfile = imported.Options.DefaultProfile;
         _doc.Options.AutoSwitchProfiles = imported.Options.AutoSwitchProfiles;
         _doc.Options.LowBatteryPercent = imported.Options.LowBatteryPercent;
+        foreach (var m in imported.Macros.Where(m => !MacroLibrary.Contains(m))) MacroLibrary.Add(m);
         Profiles.Clear();
         foreach (var p in _doc.Profiles) Profiles.Add(new ProfileViewModel(p));
         _active = Profiles.First(p => p.Name == _doc.Options.DefaultProfile);

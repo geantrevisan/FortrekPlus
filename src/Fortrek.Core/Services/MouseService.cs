@@ -127,7 +127,62 @@ public sealed class MouseService : IAsyncDisposable
         if (ver is not null) FirmwareVersion = $"{ver[6]:X2}.{ver[7]:X2}";
         _image = await _device.ReadFlashAsync(0, FlashLayout.ImageSize, ct);
         Current = FlashLayout.Decode(_image, _codec);
+        await LoadKeyTablesAsync(Current, ct);
         SettingsLoaded?.Invoke(this, Current.Clone());
+    }
+
+    /// <summary>Reads the combo/macro records referenced by the button slots (other records are never read).</summary>
+    private async Task LoadKeyTablesAsync(MouseSettings s, CancellationToken ct)
+    {
+        for (var i = 0; i < MouseSettings.ButtonSlots; i++)
+        {
+            var b = s.Buttons[i];
+            if (b.IsCombo)
+            {
+                var raw = await _device!.ReadFlashAsync(KeyTables.ComboAddress(i), KeyTables.ComboReadLength, ct);
+                s.Combos[i] = KeyTables.DecodeCombo(raw);
+            }
+            else if (b.IsMacro && b.P1 < MouseSettings.ButtonSlots)
+            {
+                var addr = KeyTables.MacroAddress(b.P1);
+                var head = await _device!.ReadFlashAsync(addr, KeyTables.MacroHeaderLength, ct);
+                int count = head[0x1F];
+                if (count is 0 or > MacroRecord.MaxEvents) continue;
+                var full = await _device.ReadFlashAsync(addr, KeyTables.MacroLength(count), ct);
+                s.Macros[b.P1] = KeyTables.DecodeMacro(full);
+            }
+        }
+    }
+
+    /// <summary>Writes (and verifies) the combo/macro records that the new settings need and that differ from the mouse.</summary>
+    private async Task<int> WriteKeyTablesAsync(MouseSettings settings, MouseSettings? current, CancellationToken ct)
+    {
+        var written = 0;
+        for (var i = 0; i < MouseSettings.ButtonSlots; i++)
+        {
+            var b = settings.Buttons[i];
+            if (b.IsCombo && settings.Combos[i] is { Keys.Count: > 0 } combo
+                && !(current?.Buttons[i].IsCombo == true && combo.Equals(current.Combos[i])))
+            {
+                await WriteVerifiedAsync(KeyTables.ComboAddress(i), KeyTables.EncodeCombo(combo), ct);
+                written++;
+            }
+            if (b.IsMacro && b.P1 < MouseSettings.ButtonSlots && settings.Macros[b.P1] is { Events.Count: > 0 } macro
+                && !macro.Equals(current?.Macros[b.P1]))
+            {
+                await WriteVerifiedAsync(KeyTables.MacroAddress(b.P1), KeyTables.EncodeMacro(macro), ct);
+                written++;
+            }
+        }
+        return written;
+    }
+
+    private async Task WriteVerifiedAsync(int addr, byte[] data, CancellationToken ct)
+    {
+        await _device!.WriteFlashAsync(addr, data, ct);
+        var back = await _device.ReadFlashAsync(addr, data.Length, ct);
+        if (!back.AsSpan().SequenceEqual(data))
+            throw new IOException($"Verificação falhou em 0x{addr:X3}: esperado {Convert.ToHexString(data)}, lido {Convert.ToHexString(back)}.");
     }
 
     private async Task SyncDpiStageAsync(CancellationToken ct)
@@ -193,6 +248,8 @@ public sealed class MouseService : IAsyncDisposable
                 settings = settings.Clone();
                 settings.CurrentDpiStage = Math.Min(oldImg[0x04], settings.DpiStageCount - 1);
             }
+            // records first, so a button never points at a stale combo/macro
+            var tables = await WriteKeyTablesAsync(settings, Current, ct);
             var newImg = FlashLayout.Encode(settings, _codec, oldImg);
             var changed = FlashLayout.ChangedGroups(oldImg, newImg).ToList();
             foreach (var (addr, len) in changed)
@@ -203,8 +260,14 @@ public sealed class MouseService : IAsyncDisposable
                     throw new IOException($"Verificação falhou em 0x{addr:X2}: esperado {Convert.ToHexString(newImg, addr, len)}, lido {Convert.ToHexString(back)}.");
                 Array.Copy(back, 0, oldImg, addr, len);
             }
+            var previous = Current;
             Current = FlashLayout.Decode(oldImg, _codec);
-            return changed.Count;
+            for (var i = 0; i < MouseSettings.ButtonSlots; i++)
+            {
+                Current.Combos[i] = settings.Combos[i] ?? previous?.Combos[i];
+                Current.Macros[i] = settings.Macros[i]?.Clone() ?? previous?.Macros[i];
+            }
+            return changed.Count + tables;
         }
         finally { _gate.Release(); }
     }
