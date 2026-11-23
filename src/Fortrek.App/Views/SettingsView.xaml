@@ -1,0 +1,96 @@
+<UserControl x:Class="Fortrek.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left">
+            <TextBlock Text="Ajustes e backup" Style="{StaticResource H1}" />
+            <TextBlock Text="Comportamento do aplicativo, cópia de segurança e manutenção do mouse." Style="{StaticResource Caption}" Margin="0,0,0,18" />
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Aplicativo" Style="{StaticResource H2}" />
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}" Margin="0,2,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Iniciar com o Windows" />
+                            <TextBlock Text="Abre direto na bandeja para trocar perfis e monitorar a bateria." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartMinimized}" Margin="0,0,0,10">
+                        <TextBlock Text="Sempre iniciar minimizado na bandeja" />
+                    </CheckBox>
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowOsd}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Mostrar aviso na tela ao trocar DPI ou perfil" />
+                            <TextBlock Text="Um aviso discreto na parte de baixo da tela, que some sozinho e não rouba o foco do jogo." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CloseToTray}">
+                        <StackPanel>
+                            <TextBlock Text="Fechar a janela mantém o app na bandeja" />
+                            <TextBlock Text="Necessário para a troca automática de perfis e o alerta de bateria." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Backup" Style="{StaticResource H2}" />
+                    <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12"
+                               Text="Exporta todos os perfis (DPI, botões, luz, programas associados) e preferências para um arquivo .json. Importar substitui os perfis atuais." />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding ExportCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="13" Text="&#xE898;" Margin="0,0,8,0" />
+                                <TextBlock Text="Exportar backup" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding ImportCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" FontSize="13" Text="&#xE896;" Margin="0,0,8,0" />
+                                <TextBlock Text="Importar backup" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding OpenDataFolderCommand}" Content="Abrir pasta de dados" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Mouse" Style="{StaticResource H2}" />
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Ler configuração do mouse" Style="{StaticResource Label}" />
+                            <TextBlock Text="Substitui o perfil ativo pelo que está gravado no mouse (útil depois de usar outro programa)." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Ler do mouse" Command="{Binding ReloadCommand}" VerticalAlignment="Center" />
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Restaurar padrões de fábrica" Style="{StaticResource Label}" />
+                            <TextBlock Text="Apaga as configurações gravadas no mouse." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Restaurar" Style="{StaticResource DangerButton}" Command="{Binding FactoryResetCommand}" VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Sobre" Style="{StaticResource H2}" />
+                    <TextBlock Style="{StaticResource Caption}"
+                               Text="Fortrek Plus 1.0 — configurador independente para mouses Fortrek (Compx 3554:F5D5 / F511), em .NET 10. Não é afiliado à fabricante." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

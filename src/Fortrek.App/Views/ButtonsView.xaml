@@ -1,0 +1,54 @@
+<UserControl x:Class="Fortrek.App.Views.ButtonsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <DataTemplate x:Key="SlotRow">
+            <Grid Margin="0,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="280" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" Style="{StaticResource Label}" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name"
+                          MaxDropDownHeight="360" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left" IsEnabled="{Binding HasEditor}">
+            <TextBlock Text="Botões" Style="{StaticResource H1}" />
+            <TextBlock Text="Escolha a função de cada botão. O clique esquerdo precisa continuar em algum botão."
+                       Style="{StaticResource Caption}" Margin="0,0,0,18" />
+
+            <StackPanel DataContext="{Binding Editor}">
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Botões físicos" Style="{StaticResource H2}" />
+                        <ItemsControl ItemsSource="{Binding MainButtons}" ItemTemplate="{StaticResource SlotRow}" />
+                    </StackPanel>
+                </Border>
+
+                <CheckBox x:Name="ShowExtra" Style="{StaticResource Switch}" Margin="2,0,0,12" HorizontalAlignment="Left">
+                    <TextBlock Text="Mostrar funções extras (combinações internas do firmware)" />
+                </CheckBox>
+                <Border Style="{StaticResource CardBorder}"
+                        Visibility="{Binding IsChecked, ElementName=ShowExtra, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="Funções extras" Style="{StaticResource H2}" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,10"
+                                   Text="Posições adicionais da tabela de botões do firmware. Algumas são acionadas por combinações (ex.: DPI + scroll). Altere só se souber o que fazem." />
+                        <ItemsControl ItemsSource="{Binding ExtraButtons}" ItemTemplate="{StaticResource SlotRow}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Ainda não disponível" Style="{StaticResource H2}" />
+                        <TextBlock Style="{StaticResource Caption}"
+                                   Text="Macros, combinações de teclado e tecla de disparo usam um formato que ainda está sendo validado. Funções configuradas pelo app original aparecem como “Personalizado” e são preservadas." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

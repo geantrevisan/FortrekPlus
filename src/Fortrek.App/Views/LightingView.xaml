@@ -1,0 +1,92 @@
+<UserControl x:Class="Fortrek.App.Views.LightingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left" IsEnabled="{Binding HasEditor}">
+            <TextBlock Text="Iluminação" Style="{StaticResource H1}" />
+            <TextBlock Text="Efeitos do LED. As cores de cada estágio de DPI ficam na página Desempenho."
+                       Style="{StaticResource Caption}" Margin="0,0,0,18" />
+
+            <StackPanel DataContext="{Binding Editor}">
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Efeito" Style="{StaticResource H2}" />
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="260" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Modo" Style="{StaticResource Label}" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding LightModes}" SelectedItem="{Binding LightMode}" DisplayMemberPath="Name" />
+                        </Grid>
+                        <Grid Margin="0,0,0,14" Visibility="{Binding LightUsesColor, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Cor" Style="{StaticResource Label}" />
+                            <Button Grid.Column="1" Width="64" Height="28" Padding="0" Background="{Binding LightBrush}" BorderBrush="#40FFFFFF"
+                                    Click="PickLightColor" ToolTip="Escolher cor" />
+                        </Grid>
+                        <Grid Margin="0,0,0,14" IsEnabled="{Binding LightIsOn}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="56" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Brilho" Style="{StaticResource Label}" />
+                            <Slider Grid.Column="1" Minimum="0" Maximum="255" SmallChange="5" LargeChange="25" Value="{Binding Brightness}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Label}" HorizontalAlignment="Right">
+                                <Run Text="{Binding BrightnessPercent, Mode=OneWay}" /><Run Text="%" />
+                            </TextBlock>
+                        </Grid>
+                        <Grid IsEnabled="{Binding LightIsOn}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="56" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Velocidade" Style="{StaticResource Label}" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Speed}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Speed}" Style="{StaticResource Label}" HorizontalAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Indicador de DPI" Style="{StaticResource H2}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="260" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Efeito de luz do DPI" Style="{StaticResource Label}" />
+                                <TextBlock Text="Como o LED de DPI se comporta." Style="{StaticResource Caption}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding DpiLightModes}" SelectedItem="{Binding DpiLightMode}" DisplayMemberPath="Name" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Economia" Style="{StaticResource H2}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="260" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Apagar luzes em repouso após" Style="{StaticResource Label}" />
+                                <TextBlock Text="Desligar o LED cedo aumenta bastante a duração da bateria." Style="{StaticResource Caption}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding LightOffTimes}" SelectedItem="{Binding LightOffTime}" DisplayMemberPath="Name" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
