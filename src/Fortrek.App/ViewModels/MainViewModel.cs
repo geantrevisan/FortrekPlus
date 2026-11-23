@@ -296,7 +296,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void TogglePollingTest()
     {
         if (PollingMeter.IsRunning) { PollingMeter.Stop(); return; }
-        var hwnd = new System.Windows.Interop.WindowInteropHelper(Application.Current.MainWindow!).Handle;
+        // Application.MainWindow may be the OSD (created first, no handle) — use the real configurator window
+        var win = Application.Current.Windows.OfType<Fortrek.App.MainWindow>().FirstOrDefault(w => w.IsVisible)
+                  ?? Application.Current.Windows.OfType<Fortrek.App.MainWindow>().FirstOrDefault();
+        var hwnd = win is null ? IntPtr.Zero : new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle();
+        if (hwnd == IntPtr.Zero) return;
         PollingMeter.Start(hwnd);
     }
 

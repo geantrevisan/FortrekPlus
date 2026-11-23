@@ -47,7 +47,7 @@ public sealed class PollingRateMeter : ObservableObject, IDisposable
 
     public void Start(IntPtr hwnd)
     {
-        if (IsRunning) return;
+        if (IsRunning || hwnd == IntPtr.Zero) return;
         _source = HwndSource.FromHwnd(hwnd);
         _source?.AddHook(Hook);
         var rid = new RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x02, dwFlags = RIDEV_INPUTSINK, hwndTarget = hwnd };

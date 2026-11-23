@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Fortrek.Core.Hid;
 using Fortrek.Core.Protocol;
 
@@ -6,6 +6,12 @@ using Fortrek.Core.Protocol;
 //   Fortrek.Probe                 -> list interfaces, status, dump flash 0..0x100
 //   Fortrek.Probe <start> <len>   -> dump a flash range (hex)
 //   Fortrek.Probe decode <file>   -> decode a dump offline and verify round-trip
+if (args.Length >= 1 && args[0] == "keytest") { await KeyTest.RunAsync(macroOnly: args.Length > 1 && args[1] == "macro", macroP1: args.Length > 2 ? byte.Parse(args[2]) : (byte)4); return; }
+if (args.Length == 1 && args[0] == "lighttest") { await LightTest.RunAsync(); return; }
+if (args.Length == 1 && args[0] == "dock") { await DockProbe.RunAsync(); return; }
+if (args.Length >= 1 && args[0] == "dockwatch") { await DockWatch.RunAsync(args.Length > 1 ? int.Parse(args[1]) : 45); return; }
+if (args.Length == 1 && args[0] == "docktest") { await DockTest.RunAsync(); return; }
+
 if (args.Length == 2 && args[0] == "decode")
 {
     var img = File.ReadAllBytes(args[1]);
