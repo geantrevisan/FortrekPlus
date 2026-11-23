@@ -48,6 +48,12 @@ public partial class App : Application
         _vm.Notification += (_, n) => _tray.Notify(n.Title, n.Text, n.Warning);
         _osd = new Views.OsdWindow();
         _vm.OsdRequested += (_, o) => _osd.Flash(o.Title, o.Value, o.Accent);
+        _tray.DpiItems = () => !_vm.HasEditor ? [] :
+            _vm.Editor.Stages.Where(s => s.IsEnabled)
+                .Select(s => ($"Estágio {s.Number}: {s.Dpi:N0} DPI", s.IsActive, (Action)(() => _vm.SelectDpiStage(s.Index))));
+        _tray.RateItems = () => !_vm.HasEditor ? [] :
+            ViewModels.Choices.ReportRates
+                .Select(r => ($"{r.Name} Hz", r == _vm.Editor.ReportRate, (Action)(() => _vm.SetReportRate(r.Value))));
         UpdateTray();
 
         _watcher = new ForegroundWatcher();

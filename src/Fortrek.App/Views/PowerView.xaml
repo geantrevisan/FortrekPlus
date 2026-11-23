@@ -23,6 +23,8 @@
                             <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE945;" Foreground="{StaticResource Warn}" Margin="0,0,6,0" />
                             <TextBlock Text="{Binding ChargeText}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Warn}" />
                         </StackPanel>
+                        <TextBlock Text="{Binding ChargeEtaText}" FontSize="13" Margin="0,4,0,0"
+                                   Visibility="{Binding IsCharging, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="A leitura da bateria é atualizada a cada 15 segundos." Style="{StaticResource Caption}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Grid>

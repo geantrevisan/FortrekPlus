@@ -9,6 +9,8 @@ public sealed class Profile
     public string Name { get; set; } = "Padrão";
     /// <summary>Executable names (e.g. "cs2.exe") that activate this profile when in the foreground.</summary>
     public List<string> Apps { get; set; } = [];
+    /// <summary>Optional full path per executable name, used only to show the program's icon.</summary>
+    public Dictionary<string, string> AppPaths { get; set; } = [];
     /// <summary>Null until captured from the mouse (first connection) or copied from another profile.</summary>
     public MouseSettings? Settings { get; set; }
 }
@@ -20,6 +22,8 @@ public sealed class AppOptions
     public bool CloseToTray { get; set; } = true;
     public bool AutoSwitchProfiles { get; set; } = true;
     public bool ShowOsd { get; set; } = true;
+    /// <summary>Charging speed learned from previous charges (% per minute).</summary>
+    public double LearnedChargeRate { get; set; } = ChargeEstimator.DefaultRate;
     public int LowBatteryPercent { get; set; } = 15;
     public string DefaultProfile { get; set; } = "Padrão";
 }
@@ -84,6 +88,7 @@ public static class ProfileStore
         foreach (var p in doc.Profiles)
         {
             p.Apps ??= [];
+            p.AppPaths ??= [];
             if (p.Settings is null) continue;
             if (p.Settings.Dpi is not { Length: MouseSettings.DpiSlots }) p.Settings.Dpi = new MouseSettings().Dpi;
             if (p.Settings.DpiColors is not { Length: MouseSettings.DpiSlots }) p.Settings.DpiColors = new RgbColor[MouseSettings.DpiSlots];

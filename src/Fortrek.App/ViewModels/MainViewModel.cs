@@ -30,6 +30,9 @@ public sealed class ProfileViewModel(Profile model) : ObservableObject
 
     public ObservableCollection<string> Apps { get; } = new(model.Apps);
 
+    public IEnumerable<AppIconViewModel> AppIcons =>
+        Apps.Select(a => new AppIconViewModel(a, AppIconCache.Get(a, Model.AppPaths.GetValueOrDefault(a))));
+
     private bool _isActive;
     public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
 
@@ -37,7 +40,14 @@ public sealed class ProfileViewModel(Profile model) : ObservableObject
     {
         Model.Apps.Clear();
         Model.Apps.AddRange(Apps);
+        foreach (var k in Model.AppPaths.Keys.Where(k => !Apps.Contains(k)).ToList()) Model.AppPaths.Remove(k);
+        OnPropertyChanged(nameof(AppIcons));
     }
+}
+
+public sealed record AppIconViewModel(string Name, System.Windows.Media.ImageSource? Icon)
+{
+    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
 }
 
 public sealed class MainViewModel : ObservableObject, IAsyncDisposable
@@ -103,7 +113,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         DeleteProfileCommand = new RelayCommand(DeleteSelected, () => Profiles.Count > 1 && Selected is not null);
         ActivateProfileCommand = new RelayCommand(p => { if (p is ProfileViewModel vm) _ = ActivateAsync(vm, manual: true); });
         SetDefaultCommand = new RelayCommand(() => { if (Selected is not null) { _doc.Options.DefaultProfile = Selected.Name; OnPropertyChanged(nameof(DefaultProfileName)); Save(); } });
-        AddRunningAppCommand = new RelayCommand(() => AddApp(SelectedRunningApp), () => !string.IsNullOrEmpty(SelectedRunningApp) && Selected is not null);
+        AddRunningAppCommand = new RelayCommand(() => AddApp(SelectedRunningApp, SelectedRunningApp is null ? null : AppIconCache.FindPath(SelectedRunningApp)), () => !string.IsNullOrEmpty(SelectedRunningApp) && Selected is not null);
         BrowseAppCommand = new RelayCommand(BrowseApp, () => Selected is not null);
         RemoveAppCommand = new RelayCommand(p => { if (p is string app && Selected is not null) { Selected.Apps.Remove(app); Selected.SyncApps(); Save(); } });
         RefreshRunningAppsCommand = new RelayCommand(RefreshRunningApps);
@@ -112,6 +122,175 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ReloadCommand = new RelayCommand(async () => await ReloadFromMouseAsync(), () => IsConnected);
         FactoryResetCommand = new RelayCommand(async () => await FactoryResetAsync(), () => IsConnected);
         OpenDataFolderCommand = new RelayCommand(() => { Directory.CreateDirectory(ProfileStore.Folder); Process.Start("explorer.exe", ProfileStore.Folder); });
+        NavigateCommand = new RelayCommand(p => { if (p is not null && int.TryParse(p.ToString(), out var i)) PageIndex = i; });
+        NewProfileAndEditCommand = new RelayCommand(() => { AddProfile(copyFrom: _active); PageIndex = Pages.Profiles; });
+        EditActiveProfileCommand = new RelayCommand(() => { Selected = _active; PageIndex = Pages.Profiles; });
+        ToggleTipsCommand = new RelayCommand(() => TipsExpanded = !TipsExpanded);
+        TogglePollingTestCommand = new RelayCommand(TogglePollingTest);
+
+        Editor.PropertyChanged += (_, _) => RaiseSummaries();
+        Editor.Changed += (_, _) => RaiseSummaries();
+        foreach (var st in Editor.Stages) st.PropertyChanged += (_, _) => RaiseSummaries();
+        Profiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AllAppIcons));
+        ReadWindowsSettings();
+    }
+
+    // ---------- Navigation ----------
+    public static class Pages
+    {
+        public const int Overview = 0, Performance = 1, Buttons = 2, Lighting = 3, Power = 4, Profiles = 5, Macros = 6, Settings = 7;
+    }
+
+    private int _pageIndex;
+    public int PageIndex { get => _pageIndex; set => Set(ref _pageIndex, value); }
+    public ICommand NavigateCommand { get; }
+    public ICommand NewProfileAndEditCommand { get; }
+    public ICommand EditActiveProfileCommand { get; }
+
+    // ---------- Overview summaries ----------
+    public string DpiSummary => HasEditor ? $"{Editor.CurrentStage.Dpi:N0} (Estágio {Editor.CurrentStage.Number})" : "—";
+    public string RateSummary => HasEditor ? $"{Editor.ReportRate.Value.ToHz():N0} Hz" : "—";
+    public string LightSummary => !HasEditor ? "—" : Editor.LightIsOn ? $"{Editor.LightMode.Name} ({Editor.BrightnessPercent}%)" : "Desligada";
+    public string PowerSummary => (_battery is { } b ? $"{b}%" : "—") + (_isCharging ? " · carregando" : HasEditor ? $" · repouso {Editor.SleepTime.Name}" : "");
+    public string ConnectionDetail => _mouse.State switch
+    {
+        ConnectionState.Connected => _mouse.DeviceName?.Contains("USB") == true ? "Conectado (cabo USB)" : "Conectado (sem fio)",
+        ConnectionState.ReceiverOnly => "Em repouso — mova o mouse",
+        _ => "Desconectado",
+    };
+    public string StageCountText => HasEditor ? $"DPI ({Editor.StageCount} estágio{(Editor.StageCount > 1 ? "s" : "")})" : "DPI";
+    public IEnumerable<DpiStageViewModel> EnabledStages => Editor.Stages.Where(s => s.IsEnabled).ToList();
+    public string ProfilesSummary => $"{Profiles.Count} perfil{(Profiles.Count > 1 ? "s" : "")} · {Profiles.Sum(p => p.Apps.Count)} app(s)";
+    public IEnumerable<AppIconViewModel> AllAppIcons => Profiles.SelectMany(p => p.AppIcons).Take(6).ToList();
+
+    /// <summary>Overview glow color: follows the LED (single color or rainbow); grey when off.</summary>
+    public System.Windows.Media.Brush GlowBrush
+    {
+        get
+        {
+            if (!HasEditor || !Editor.LightIsOn)
+                return EditorViewModel.Freeze(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x30, 0x3C)));
+            if (Editor.LightUsesColor) return Editor.LightBrush;
+            var g = new System.Windows.Media.LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0xFF, 0x3D, 0x9A), 0));
+            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0x7C, 0x4D, 0xFF), 0.35));
+            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0x00, 0xB0, 0xFF), 0.65));
+            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0x00, 0xE6, 0x76), 1));
+            g.Freeze();
+            return g;
+        }
+    }
+
+    private void RaiseSummaries()
+    {
+        foreach (var n in new[] { nameof(DpiSummary), nameof(RateSummary), nameof(LightSummary), nameof(PowerSummary),
+                     nameof(StageCountText), nameof(EnabledStages), nameof(GlowBrush), nameof(Tips), nameof(FirstTip) })
+            OnPropertyChanged(n);
+    }
+
+    // ---------- Quick actions (tray) ----------
+    public void SelectDpiStage(int index)
+    {
+        if (!HasEditor || index < 0 || index >= Editor.StageCount) return;
+        Editor.SetActiveStage(index);
+        ShowDpiOsd(index);
+    }
+
+    public void SetReportRate(ReportRate rate)
+    {
+        if (!HasEditor) return;
+        Editor.ReportRate = Choices.ReportRates.First(o => o.Value == rate);
+        if (_doc.Options.ShowOsd)
+            OsdRequested?.Invoke(this, ("Taxa de atualização", $"{rate.ToHz():N0} Hz", System.Windows.Media.Color.FromRgb(0x00, 0xC8, 0x96)));
+    }
+
+    // ---------- Windows pointer settings ----------
+    private int _winSpeed, _winScroll, _winDoubleClick;
+    private bool _winPrecision;
+
+    public void ReadWindowsSettings()
+    {
+        _winSpeed = WindowsMouseSettings.PointerSpeed;
+        _winScroll = WindowsMouseSettings.ScrollLines;
+        _winDoubleClick = WindowsMouseSettings.DoubleClickMs;
+        _winPrecision = WindowsMouseSettings.EnhancePointerPrecision;
+        OnPropertyChanged(nameof(WinPointerSpeed));
+        OnPropertyChanged(nameof(WinScrollLines));
+        OnPropertyChanged(nameof(WinDoubleClickMs));
+        OnPropertyChanged(nameof(WinEnhancePrecision));
+        OnPropertyChanged(nameof(Tips));
+        OnPropertyChanged(nameof(FirstTip));
+    }
+
+    public int WinPointerSpeed
+    {
+        get => _winSpeed;
+        set { if (Set(ref _winSpeed, Math.Clamp(value, 1, 20))) WindowsMouseSettings.PointerSpeed = _winSpeed; }
+    }
+
+    public int WinScrollLines
+    {
+        get => _winScroll;
+        set { if (Set(ref _winScroll, Math.Clamp(value, 1, 20))) WindowsMouseSettings.ScrollLines = _winScroll; }
+    }
+
+    public int WinDoubleClickMs
+    {
+        get => _winDoubleClick;
+        set { if (Set(ref _winDoubleClick, Math.Clamp(value / 10 * 10, 200, 900))) WindowsMouseSettings.DoubleClickMs = _winDoubleClick; }
+    }
+
+    public bool WinEnhancePrecision
+    {
+        get => _winPrecision;
+        set
+        {
+            if (!Set(ref _winPrecision, value)) return;
+            WindowsMouseSettings.EnhancePointerPrecision = value;
+            OnPropertyChanged(nameof(Tips));
+            OnPropertyChanged(nameof(FirstTip));
+        }
+    }
+
+    // ---------- Tips ----------
+    private bool _tipsExpanded;
+    public bool TipsExpanded { get => _tipsExpanded; set => Set(ref _tipsExpanded, value); }
+    public ICommand ToggleTipsCommand { get; }
+
+    public IReadOnlyList<string> Tips
+    {
+        get
+        {
+            var t = new List<string>();
+            if (HasEditor)
+            {
+                if (_battery is { } b && b <= 30 && !_isCharging && Editor.LightIsOn)
+                    t.Add($"Bateria em {b}%: desligar a iluminação aumenta bastante a duração.");
+                if (Editor.ReportRate.Value.ToHz() > 1000)
+                    t.Add("Taxas acima de 1.000 Hz gastam mais bateria e CPU; use só em jogos competitivos.");
+                if (Editor.Debounce < 4)
+                    t.Add("Debounce abaixo de 4 ms pode gerar clique duplo; aumente se isso acontecer.");
+                if (Editor.AngleSnap)
+                    t.Add("A correção de ângulo endireita o movimento e atrapalha a mira; desligue para jogos.");
+            }
+            if (_winPrecision)
+                t.Add("A opção do Windows 'Aumentar precisão do ponteiro' acelera o mouse; desligue para mira consistente.");
+            t.Add("Para jogos (FPS): 1.000 Hz, DPI entre 800 e 1.600 e iluminação desligada para maior desempenho e bateria.");
+            return t;
+        }
+    }
+
+    public string FirstTip => Tips[0];
+
+    // ---------- Polling-rate test ----------
+    public PollingRateMeter PollingMeter { get; } = new();
+    public ICommand TogglePollingTestCommand { get; }
+
+    private void TogglePollingTest()
+    {
+        if (PollingMeter.IsRunning) { PollingMeter.Stop(); return; }
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(Application.Current.MainWindow!).Handle;
+        PollingMeter.Start(hwnd);
     }
 
     public void Start()
@@ -135,7 +314,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string FirmwareText => _mouse.FirmwareVersion is { } v ? $"Firmware {v}" : "";
 
     private int? _battery;
-    public int? BatteryPercent { get => _battery; private set { if (Set(ref _battery, value)) { OnPropertyChanged(nameof(BatteryText)); OnPropertyChanged(nameof(BatteryLow)); OnPropertyChanged(nameof(HasBattery)); } } }
+    public int? BatteryPercent { get => _battery; private set { if (Set(ref _battery, value)) { OnPropertyChanged(nameof(BatteryText)); OnPropertyChanged(nameof(BatteryLow)); OnPropertyChanged(nameof(HasBattery)); OnPropertyChanged(nameof(PowerSummary)); } } }
     public string BatteryText => _battery is { } b ? $"{b}%" : "—";
     public bool BatteryLow => _battery is { } b && b <= _doc.Options.LowBatteryPercent && !_isCharging;
     private string _batteryDetail = "";
@@ -146,7 +325,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     // ---------- Profiles ----------
     private ProfileViewModel _active;
-    public ProfileViewModel ActiveProfile => _active;
+    public ProfileViewModel ActiveProfile
+    {
+        get => _active;
+        set { if (value is not null && value != _active) _ = ActivateAsync(value, manual: true); }
+    }
     public string DefaultProfileName => _doc.Options.DefaultProfile;
 
     private ProfileViewModel? _selected;
@@ -206,6 +389,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             IsCharging = false;
         }
         OnPropertyChanged(nameof(HasBattery));
+        OnPropertyChanged(nameof(ConnectionDetail));
+        RaiseSummaries();
         CommandManager.InvalidateRequerySuggested();
         TrayStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -220,6 +405,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             Save();
             Editor.Load(device);
             OnPropertyChanged(nameof(HasEditor));
+            RaiseSummaries();
             StatusMessage = "Configuração lida do mouse.";
             return;
         }
@@ -229,8 +415,25 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     private bool _isCharging;
-    public bool IsCharging { get => _isCharging; private set { if (Set(ref _isCharging, value)) OnPropertyChanged(nameof(ChargeText)); } }
+    public bool IsCharging { get => _isCharging; private set { if (Set(ref _isCharging, value)) { OnPropertyChanged(nameof(ChargeText)); OnPropertyChanged(nameof(PowerSummary)); } } }
     public string ChargeText => !_isCharging ? "" : _battery >= 100 ? "Carregado" : "Carregando";
+    private readonly ChargeEstimator _charge = new();
+
+    /// <summary>"~1 h 20 min para 100%" while charging; marked as an estimate until this session's speed is measured.</summary>
+    public string ChargeEtaText
+    {
+        get
+        {
+            if (!_isCharging || _charge.Remaining is not { } left) return "";
+            if (left <= TimeSpan.Zero) return "Carga completa";
+            var mins = (int)Math.Ceiling(left.TotalMinutes / 5.0) * 5; // 5-minute steps avoid jitter
+            var text = mins >= 60 ? $"{mins / 60} h {mins % 60:00} min" : $"{mins} min";
+            var done = DateTime.Now.AddMinutes(mins);
+            return _charge.IsMeasured
+                ? $"~{text} para 100% (às {done:HH:mm})"
+                : $"~{text} para 100% (estimativa inicial)";
+        }
+    }
     private bool _fullNotified;
 
     private void OnBattery(BatteryStatus b)
@@ -238,13 +441,22 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var wasCharging = _isCharging;
         BatteryPercent = b.Percent;
         IsCharging = b.Charging;
+        _charge.LearnedRate = _doc.Options.LearnedChargeRate;
+        _charge.AddSample(DateTime.Now, b.Percent, b.Charging);
+        if (Math.Abs(_charge.LearnedRate - _doc.Options.LearnedChargeRate) > 1e-6)
+        {
+            _doc.Options.LearnedChargeRate = _charge.LearnedRate;
+            Save();
+        }
         OnPropertyChanged(nameof(ChargeText));
+        OnPropertyChanged(nameof(ChargeEtaText));
+        RaiseSummaries();
         BatteryDetail = $"{b.Millivolts / 1000.0:0.00} V" + (b.Wired ? " · cabo USB" : " · sem fio");
 
         if (b.Charging && !wasCharging)
         {
             _fullNotified = false;
-            Notification?.Invoke(this, ("Carregando", $"O mouse está carregando ({b.Percent}%).", false));
+            Notification?.Invoke(this, ("Carregando", $"O mouse está carregando ({b.Percent}%). {ChargeEtaText}", false));
         }
         else if (!b.Charging && wasCharging && b.Percent < 100)
         {
@@ -327,6 +539,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Editor.Load(_active.Model.Settings);
         OnPropertyChanged(nameof(ActiveProfile));
         OnPropertyChanged(nameof(HasEditor));
+        RaiseSummaries();
         TrayStateChanged?.Invoke(this, EventArgs.Empty);
         StatusMessage = manual ? $"Perfil \"{profile.Name}\" ativado." : $"Perfil \"{profile.Name}\" ativado automaticamente.";
         if (_doc.Options.ShowOsd)
@@ -377,9 +590,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Save();
     }
 
-    private void AddApp(string? exe)
+    private void AddApp(string? exe, string? path = null)
     {
         if (Selected is null || string.IsNullOrWhiteSpace(exe)) return;
+        if (path is not null) Selected.Model.AppPaths[exe] = path;
         if (Selected.Apps.Any(a => string.Equals(a, exe, StringComparison.OrdinalIgnoreCase))) return;
         foreach (var other in Profiles.Where(p => p != Selected))
         {
@@ -396,7 +610,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void BrowseApp()
     {
         var dlg = new OpenFileDialog { Filter = "Programas (*.exe)|*.exe", Title = "Escolher programa" };
-        if (dlg.ShowDialog() == true) AddApp(Path.GetFileName(dlg.FileName));
+        if (dlg.ShowDialog() == true) AddApp(Path.GetFileName(dlg.FileName), dlg.FileName);
     }
 
     private void RefreshRunningApps()
@@ -423,6 +637,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             StatusMessage = "Não foi possível salvar: " + e.Message;
         }
         OnPropertyChanged(nameof(ProfileNames));
+        OnPropertyChanged(nameof(ProfilesSummary));
+        OnPropertyChanged(nameof(AllAppIcons));
         TrayStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
