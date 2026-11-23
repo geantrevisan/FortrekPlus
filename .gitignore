@@ -6,3 +6,6 @@ publish/
 TestResults/
 watch_log.txt
 watch_base.bin
+flash_dump.bin
+!tests/**/Data/flash_dump.bin
+flash_*.bin

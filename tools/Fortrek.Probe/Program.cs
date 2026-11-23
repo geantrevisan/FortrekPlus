@@ -144,7 +144,7 @@ var len = args.Length > 1 ? Convert.ToInt32(args[1], 16) : 0x100;
 try
 {
     var flash = await dev.ReadFlashAsync(start, len);
-    File.WriteAllBytes("flash_dump.bin", flash);
+    File.WriteAllBytes($"flash_{start:X4}_{len:X}.bin", flash);
     for (var i = 0; i < flash.Length; i += 16)
         Console.WriteLine($"{start + i:X4}: {Convert.ToHexString(flash, i, Math.Min(16, flash.Length - i))}");
 }

@@ -3,6 +3,9 @@
     <Project Path="src/Fortrek.App/Fortrek.App.csproj" />
     <Project Path="src/Fortrek.Core/Fortrek.Core.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fortrek.Core.Tests/Fortrek.Core.Tests.csproj" />
+  </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Fortrek.Probe/Fortrek.Probe.csproj" />
   </Folder>
