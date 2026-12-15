@@ -26,7 +26,7 @@
                     </CheckBox>
                     <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding CloseToTray}">
                         <StackPanel>
-                            <TextBlock Text="Fechar a janela mantém o app na bandeja" />
+                            <TextBlock Text="Fechar ou minimizar mantém o app na bandeja" />
                             <TextBlock Text="Necessário para a troca automática de perfis e o alerta de bateria." Classes="caption" />
                         </StackPanel>
                     </CheckBox>
