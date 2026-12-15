@@ -1,5 +1,10 @@
 # Novidades
 
+## 1.1.2
+
+- **Instalador para Windows:** `FortrekPlus-Setup-1.1.2.exe` instala sem pedir administrador (ou para todos os usuários, se preferir), cria o atalho no Menu Iniciar e, opcionalmente, na área de trabalho e na inicialização do Windows. Aparece em *Aplicativos instalados* para desinstalar.
+- Cópias instaladas se atualizam pelo instalador, em modo silencioso; a versão portátil (`.exe` avulso) continua se atualizando sozinha.
+
 ## 1.1.1
 
 - Primeira atualização entregue pela atualização automática: quem está na 1.1.0 recebe o aviso e atualiza com um clique.

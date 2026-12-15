@@ -136,8 +136,10 @@ public sealed class UpdateWindow : Window
                     : $"Baixando… {p:P0}";
             });
             var file = await UpdateService.DownloadAsync(_info, progress, _cts.Token);
-            _status.Text = "Aplicando… o Fortrek Plus será reaberto em instantes.";
-            await Task.Run(() => UpdateService.Install(file));
+            _status.Text = _info.IsInstaller
+                ? "Abrindo o instalador… o Fortrek Plus será reaberto ao final."
+                : "Aplicando… o Fortrek Plus será reaberto em instantes.";
+            await Task.Run(() => UpdateService.Install(_info, file));
             _cts = null;
             Close();
             await _exitForInstall();
