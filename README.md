@@ -16,7 +16,21 @@ Configurador alternativo, de código aberto, para o mouse sem fio **Fortrek** (v
 - **Bandeja do sistema / barra de menus:** menu rápido de DPI e taxa, aviso na tela ao trocar de DPI.
 - **Backup:** exportar e importar perfis em JSON.
 
-## Instalação
+## Download
+
+Baixe a versão mais recente em [Releases](https://github.com/geantrevisan/FortrekPlus/releases/latest):
+
+| Sistema | Arquivo | Como usar |
+|---------|---------|-----------|
+| Windows | `FortrekPlus-x.y.z-win-x64.exe` | Executável único: coloque numa pasta sua (ex.: `%LOCALAPPDATA%\Programs\FortrekPlus`) e abra. |
+| Linux | `FortrekPlus-x.y.z-linux-x64.tar.gz` (ou `arm64`) | Extraia e rode `./FortrekPlus/install.sh` (instala o atalho e a regra udev). |
+| macOS | `FortrekPlus-x.y.z-macos-arm64.zip` (ou `x64`) | Extraia e arraste o `Fortrek Plus.app` para *Aplicativos*; na primeira vez, clique direito > *Abrir*. |
+
+### Atualização automática
+
+Uma vez por dia o app consulta as releases do GitHub. Quando há versão nova, ele avisa (notificação, menu da bandeja e *Ajustes e backup*); com um clique ele baixa, confere o SHA-256 publicado, troca o executável e reabre. Nada é instalado sem confirmação, e a verificação pode ser desligada em *Ajustes e backup*. Cópias numa pasta sem permissão de escrita só recebem o link da release.
+
+## Compilar e instalar do código
 
 Para compilar é preciso o [.NET 10 SDK](https://dotnet.microsoft.com/download). O resultado é um executável único, que não precisa do .NET instalado.
 
@@ -65,6 +79,13 @@ dotnet run --project src/Fortrek.App
 ```
 
 Executável único para outra plataforma: `dotnet publish src/Fortrek.App -c Release -r <win-x64|linux-x64|linux-arm64|osx-arm64|osx-x64>`.
+
+### Publicar uma release
+
+1. Atualize a `<Version>` em `src/Fortrek.App/Fortrek.App.csproj` e escreva as novidades em `CHANGELOG.md` (seção `## x.y.z`).
+2. Crie e envie a tag: `git tag v1.2.0 && git push origin v1.2.0`.
+
+O workflow `.github/workflows/release.yml` compila para Windows, Linux (x64 e arm64) e macOS (Apple Silicon e Intel), gera o `SHA256SUMS.txt` e publica a release com as notas do CHANGELOG. Os apps já instalados encontram a versão nova sozinhos.
 
 | Pasta | Conteúdo |
 |-------|----------|

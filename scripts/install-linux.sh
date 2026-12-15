@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Fortrek Plus: compila e instala para o usuário atual no Linux.
+# Fortrek Plus: instala para o usuário atual no Linux.
+# Roda de dentro do pacote da release (FortrekPlus-x.y.z-linux-*.tar.gz, executável ao lado deste script)
+# ou do repositório clonado (compila antes, precisa do .NET 10 SDK).
 #   - executável único em ~/.local/share/FortrekPlus
 #   - atalho no menu de aplicativos (~/.local/share/applications)
 #   - regra udev para acessar o receptor sem root (pede sudo uma vez; pule com --no-udev)
@@ -18,8 +20,16 @@ for arg in "$@"; do
     esac
 done
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/.." && pwd)"
 publish="$root/publish/linux"
+icon="$root/src/Fortrek.App/Assets/app.png"
+if [ -x "$here/FortrekPlus" ] && [ ! -d "$root/src/Fortrek.App" ]; then
+    # pacote da release: nada a compilar
+    publish="$here"
+    icon="$here/fortrekplus.png"
+    build=0
+fi
 target="${XDG_DATA_HOME:-$HOME/.local/share}/FortrekPlus"
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 exe="$target/FortrekPlus"
@@ -38,7 +48,7 @@ pkill -x FortrekPlus 2>/dev/null && sleep 1 || true
 
 mkdir -p "$target" "$apps"
 install -m 755 "$publish/FortrekPlus" "$exe"
-install -m 644 "$root/src/Fortrek.App/Assets/app.png" "$target/fortrekplus.png"
+install -m 644 "$icon" "$target/fortrekplus.png"
 
 cat > "$apps/fortrekplus.desktop" <<EOF
 [Desktop Entry]

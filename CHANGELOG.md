@@ -1,0 +1,12 @@
+# Novidades
+
+## 1.1.0
+
+- **Windows, Linux e macOS:** o app foi refeito em Avalonia e agora roda nos três sistemas, com a mesma interface.
+- **Atualização automática:** o Fortrek Plus verifica as releases do GitHub uma vez por dia e se atualiza sozinho com um clique (menu da bandeja ou *Ajustes e backup*). Dá para desligar a verificação.
+- Linux: comunicação com o receptor via hidraw, com regra udev instalada pelo `install.sh`; perfis por app via X11/XWayland; ajustes de ponteiro do GNOME.
+- macOS: comunicação via IOKit, app em `Fortrek Plus.app`, ícone na barra de menus.
+
+## 1.0.0
+
+- Primeira versão: DPI (até 7 estágios com cor), taxa de atualização até 4000 Hz, testador de taxa real, botões com atalhos de teclado, mídia e macros, iluminação, energia e bateria, perfis por aplicativo, bandeja e backup.

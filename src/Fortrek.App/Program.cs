@@ -8,6 +8,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // update hand-over: the staged new version replaces this copy once it has closed
+        if (UpdateService.HandleCommandLine(args)) return 0;
+
         // a second launch only asks the running instance to show its window
         if (!SingleInstance.TryAcquire())
         {

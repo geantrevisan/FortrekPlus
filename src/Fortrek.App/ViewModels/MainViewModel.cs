@@ -404,8 +404,41 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     // ---------- App options ----------
     public string AboutText =>
-        $"Fortrek Plus {typeof(MainViewModel).Assembly.GetName().Version?.ToString(2)} — configurador independente para mouses Fortrek (Compx 3554:F5D5 / F511), " +
+        $"Fortrek Plus {UpdateService.Format(UpdateService.CurrentVersion)} — configurador independente para mouses Fortrek (Compx 3554:F5D5 / F511), " +
         $"em .NET 10 e Avalonia, para Windows, Linux e macOS. Não é afiliado à fabricante.";
+
+    // ---------- Updates (checked by App, shown on the Settings page) ----------
+    private string? _availableUpdate;
+
+    /// <summary>Raised by the "Verificar atualizações" button; App answers even when there is nothing new.</summary>
+    public event EventHandler? UpdateCheckRequested;
+    public ICommand CheckUpdatesCommand => _checkUpdates ??= new RelayCommand(() => UpdateCheckRequested?.Invoke(this, EventArgs.Empty));
+    private ICommand? _checkUpdates;
+
+    public bool AutoCheckUpdates
+    {
+        get => _doc.Options.AutoCheckUpdates;
+        set { _doc.Options.AutoCheckUpdates = value; OnPropertyChanged(); Save(); }
+    }
+
+    /// <summary>Version text of a newer release found by the last check, or null.</summary>
+    public string? AvailableUpdate
+    {
+        get => _availableUpdate;
+        set
+        {
+            if (!Set(ref _availableUpdate, value)) return;
+            OnPropertyChanged(nameof(UpdateText));
+            OnPropertyChanged(nameof(UpdateButtonText));
+            OnPropertyChanged(nameof(HasUpdate));
+        }
+    }
+
+    public bool HasUpdate => _availableUpdate is not null;
+    public string UpdateText => _availableUpdate is { } v
+        ? $"A versão {v} está disponível (você usa a {UpdateService.Format(UpdateService.CurrentVersion)})."
+        : $"Versão instalada: {UpdateService.Format(UpdateService.CurrentVersion)}.";
+    public string UpdateButtonText => _availableUpdate is { } v ? $"Atualizar para {v}…" : "Verificar atualizações";
 
     public string BrowseAppLabel => OperatingSystem.IsWindows() ? "Procurar .exe…" : OperatingSystem.IsMacOS() ? "Procurar app…" : "Procurar…";
 
