@@ -1,5 +1,11 @@
 # Novidades
 
+## 1.1.3
+
+- **Corrige "continua na 1.1.0" depois de atualizar:** o Fortrek Plus fica na bandeja, e abrir a versão nova só mostrava a janela da antiga que ainda estava rodando. Agora, ao abrir uma versão mais nova, a antiga é fechada e a nova assume.
+- A versão portátil se atualiza sozinha com qualquer nome de arquivo (antes só funcionava se o `.exe` se chamasse `FortrekPlus.exe`, e o arquivo baixado da release tem a versão no nome).
+- Troca do executável mais robusta no Windows (renomeia o antigo antes de copiar e desfaz se algo falhar); se a atualização falhar, o motivo aparece na próxima vez que o app abrir.
+
 ## 1.1.2
 
 - **Instalador para Windows:** `FortrekPlus-Setup-1.1.2.exe` instala sem pedir administrador (ou para todos os usuários, se preferir), cria o atalho no Menu Iniciar e, opcionalmente, na área de trabalho e na inicialização do Windows. Aparece em *Aplicativos instalados* para desinstalar.

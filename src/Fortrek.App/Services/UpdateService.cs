@@ -72,10 +72,11 @@ public static class UpdateService
     {
         get
         {
+            // any file name: the release's portable copy keeps its download name (FortrekPlus-1.1.0-win-x64.exe)
             var path = Environment.ProcessPath;
             if (path is null) return null;
             var name = Path.GetFileNameWithoutExtension(path);
-            return name.Equals("FortrekPlus", StringComparison.OrdinalIgnoreCase) ? path : null;
+            return name.Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? null : path;
         }
     }
 
@@ -339,9 +340,15 @@ public static class UpdateService
                 if (OperatingSystem.IsMacOS()) ReplaceBundle(target);
                 else ReplaceExecutable(target);
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // could not write: the previous version is still in place and is started again below
+                // could not write: the previous version is still in place, is started again below and shows why
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(ErrorFile)!);
+                    File.WriteAllText(ErrorFile, $"Não foi possível substituir \"{target}\": {e.Message}");
+                }
+                catch (Exception) { }
             }
             if (OperatingSystem.IsMacOS()) Run("/usr/bin/open", "-n", target, "--args", "--updated");
             else Launch(target, "--updated");
@@ -358,8 +365,46 @@ public static class UpdateService
         var temp = target + ".tmp";
         Retry(() => File.Copy(self, temp, overwrite: true));
         if (!OperatingSystem.IsWindows()) MakeExecutable(temp);
-        // the old process may still hold its file for a moment (Windows, antivirus): retry the swap
-        Retry(() => File.Move(temp, target, overwrite: true));
+
+        // Windows refuses to overwrite a file someone still has open (the old process finishing, an antivirus scan),
+        // but it does let a busy executable be renamed: move the old one aside first.
+        var old = target + OldSuffix;
+        if (File.Exists(old)) TryDelete(old);
+        if (File.Exists(target)) Retry(() => File.Move(target, old, overwrite: true));
+        try
+        {
+            Retry(() => File.Move(temp, target, overwrite: true));
+        }
+        catch
+        {
+            if (!File.Exists(target) && File.Exists(old)) File.Move(old, target);
+            throw;
+        }
+        TryDelete(old);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch (Exception) { /* still in use: removed after the next start */ }
+    }
+
+    /// <summary>Where the helper leaves the reason of a failed update for the restarted app to show.</summary>
+    private static string ErrorFile => Path.Combine(Path.GetTempPath(), "FortrekPlus", "update", "erro.txt");
+
+    /// <summary>The reason the last update could not be applied, once; null when it worked.</summary>
+    public static string? TakeLastError()
+    {
+        try
+        {
+            if (!File.Exists(ErrorFile)) return null;
+            var text = File.ReadAllText(ErrorFile).Trim();
+            File.Delete(ErrorFile);
+            return text.Length == 0 ? null : text;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static void ReplaceBundle(string target)
@@ -390,9 +435,10 @@ public static class UpdateService
                 var staging = MacStagingFolder(bundle);
                 if (Directory.Exists(staging)) Retry(() => Directory.Delete(staging, recursive: true));
             }
-            else if (ExecutablePath is { } exe && File.Exists(StagedExecutable(exe)))
+            else if (ExecutablePath is { } exe)
             {
-                Retry(() => File.Delete(StagedExecutable(exe)));
+                if (File.Exists(StagedExecutable(exe))) Retry(() => File.Delete(StagedExecutable(exe)));
+                if (File.Exists(exe + OldSuffix)) TryDelete(exe + OldSuffix);
             }
         }
         catch (Exception)
@@ -406,7 +452,12 @@ public static class UpdateService
         try
         {
             using var old = Process.GetProcessById(pid);
-            old.WaitForExit(60_000);
+            // it asked for this update and is closing; if it hangs, it would keep its files locked forever
+            if (!old.WaitForExit(30_000))
+            {
+                old.Kill();
+                old.WaitForExit(10_000);
+            }
         }
         catch (ArgumentException) { /* already gone */ }
         catch (InvalidOperationException) { }

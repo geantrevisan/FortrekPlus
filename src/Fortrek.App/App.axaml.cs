@@ -40,7 +40,7 @@ public partial class App : Application
         };
 
         Dialogs.Owner = () => _window;
-        SingleInstance.Listen(ShowMainWindow);
+        SingleInstance.Listen(ShowMainWindow, () => _ = ExitAsync());
         // macOS: clicking the Dock icon while only the menu-bar item is left reopens the window
         if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
             activatable.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) ShowMainWindow(); };
@@ -80,6 +80,11 @@ public partial class App : Application
         }
 
         StartUpdateChecks();
+        if (UpdateService.TakeLastError() is { } updateError)
+        {
+            _vm.StatusMessage = updateError;
+            _notifier.Show("Fortrek Plus — atualização não aplicada", updateError, true);
+        }
         // after an update the new version opens its window so the user sees it worked
         var startHidden = !args.Contains("--updated") && (args.Contains("--tray") || _vm.Options.StartMinimized);
         if (!startHidden) ShowMainWindow();
