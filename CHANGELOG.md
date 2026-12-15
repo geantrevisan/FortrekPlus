@@ -1,5 +1,11 @@
 # Novidades
 
+## 1.1.1
+
+- Primeira atualização entregue pela atualização automática: quem está na 1.1.0 recebe o aviso e atualiza com um clique.
+- Modo de demonstração para gerar as capturas de tela do README (`--snapshot <pasta> --demo`); as capturas agora saem em alta resolução.
+- README com links de download e fotos das telas.
+
 ## 1.1.0
 
 - **Windows, Linux e macOS:** o app foi refeito em Avalonia e agora roda nos três sistemas, com a mesma interface.
