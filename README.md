@@ -4,6 +4,13 @@ Configurador alternativo, de código aberto, para o mouse sem fio **Fortrek** (v
 
 > Projeto independente, sem vínculo com a Fortrek, Loyal ou Compx. Use por sua conta e risco.
 
+[![Última versão](https://img.shields.io/github/v/release/geantrevisan/FortrekPlus?label=download&color=00C896)](https://github.com/geantrevisan/FortrekPlus/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/geantrevisan/FortrekPlus/total?color=00C896)](https://github.com/geantrevisan/FortrekPlus/releases)
+
+**[⬇ Baixar a versão mais recente](https://github.com/geantrevisan/FortrekPlus/releases/latest)** · Windows · Linux · macOS
+
+![Visão geral do Fortrek Plus](docs/images/visao-geral.png)
+
 ## Recursos
 
 - **Desempenho:** até 7 estágios de DPI com cor por estágio, taxa de atualização (125 a 4000 Hz), LOD, debounce, motion sync, angle snapping e ripple control.
@@ -15,16 +22,32 @@ Configurador alternativo, de código aberto, para o mouse sem fio **Fortrek** (v
 - **Perfis por aplicativo:** troca automática de perfil quando um programa fica em primeiro plano.
 - **Bandeja do sistema / barra de menus:** menu rápido de DPI e taxa, aviso na tela ao trocar de DPI.
 - **Backup:** exportar e importar perfis em JSON.
+- **Atualização automática:** avisa quando sai versão nova e se atualiza com um clique.
+
+## Telas
+
+| | |
+|---|---|
+| ![Desempenho: estágios de DPI e taxa de atualização](docs/images/desempenho.png) | ![Botões: função de cada botão](docs/images/botoes.png) |
+| **Desempenho:** estágios de DPI com cor, taxa de atualização e teste de taxa real | **Botões:** cliques, DPI, mídia, atalhos de teclado e macros |
+| ![Iluminação: efeito principal e indicador de DPI](docs/images/iluminacao.png) | ![Energia: bateria e suspensão](docs/images/energia.png) |
+| **Iluminação:** efeito, brilho, velocidade e indicador de DPI | **Energia:** bateria, alerta de bateria fraca e suspensão |
+| ![Perfis por aplicativo](docs/images/perfis.png) | ![Macros](docs/images/macros.png) |
+| **Perfis por app:** troca automática conforme o programa ativo | **Macros:** gravação e edição, salvas no próprio mouse |
 
 ## Download
 
-Baixe a versão mais recente em [Releases](https://github.com/geantrevisan/FortrekPlus/releases/latest):
+Versão atual: **[1.1.0](https://github.com/geantrevisan/FortrekPlus/releases/tag/v1.1.0)**. As próximas aparecem sempre em **[Releases › Latest](https://github.com/geantrevisan/FortrekPlus/releases/latest)**, e o app instalado avisa sozinho.
 
-| Sistema | Arquivo | Como usar |
-|---------|---------|-----------|
-| Windows | `FortrekPlus-x.y.z-win-x64.exe` | Executável único: coloque numa pasta sua (ex.: `%LOCALAPPDATA%\Programs\FortrekPlus`) e abra. |
-| Linux | `FortrekPlus-x.y.z-linux-x64.tar.gz` (ou `arm64`) | Extraia e rode `./FortrekPlus/install.sh` (instala o atalho e a regra udev). |
-| macOS | `FortrekPlus-x.y.z-macos-arm64.zip` (ou `x64`) | Extraia e arraste o `Fortrek Plus.app` para *Aplicativos*; na primeira vez, clique direito > *Abrir*. |
+| Sistema | Download | Como usar |
+|---------|----------|-----------|
+| Windows 10/11 (x64) | [FortrekPlus-1.1.0-win-x64.exe](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-win-x64.exe) | Executável único: coloque numa pasta sua (ex.: `%LOCALAPPDATA%\Programs\FortrekPlus`) e abra. Se o SmartScreen avisar, clique em *Mais informações* > *Executar assim mesmo*. |
+| Linux (x64) | [FortrekPlus-1.1.0-linux-x64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-linux-x64.tar.gz) | Extraia e rode `./FortrekPlus/install.sh` (instala o atalho e a regra udev). |
+| Linux (ARM64) | [FortrekPlus-1.1.0-linux-arm64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-linux-arm64.tar.gz) | Igual ao x64. |
+| macOS (Apple Silicon) | [FortrekPlus-1.1.0-macos-arm64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-macos-arm64.zip) | Extraia e arraste o `Fortrek Plus.app` para *Aplicativos*; na primeira vez, clique direito > *Abrir*. |
+| macOS (Intel) | [FortrekPlus-1.1.0-macos-x64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-macos-x64.zip) | Igual ao Apple Silicon. |
+
+Os checksums SHA-256 estão em [SHA256SUMS.txt](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/SHA256SUMS.txt).
 
 ### Atualização automática
 
@@ -79,6 +102,9 @@ dotnet run --project src/Fortrek.App
 ```
 
 Executável único para outra plataforma: `dotnet publish src/Fortrek.App -c Release -r <win-x64|linux-x64|linux-arm64|osx-arm64|osx-x64>`.
+
+As imagens de `docs/images` são geradas pelo próprio app com um mouse de exemplo (sem hardware):
+`dotnet run --project src/Fortrek.App -- --snapshot <pasta> --demo` salva cada tela em PNG (2×) e fecha.
 
 ### Publicar uma release
 
