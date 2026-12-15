@@ -68,7 +68,8 @@ public partial class App : Application
         _watcher.ProcessChanged += (_, exe) => _vm.OnForegroundProcess(exe);
         _watcher.Start();
 
-        _vm.Start();
+        if (args.Contains("--demo") && args.Contains("--snapshot")) _vm.StartDemo();
+        else _vm.Start();
 
         var snap = Array.IndexOf(args, "--snapshot");
         if (snap >= 0 && snap + 1 < args.Length)
@@ -181,15 +182,24 @@ public partial class App : Application
             _vm!.PageIndex = i;
             await Task.Delay(400);
             var content = _window!.PageHost;
-            var size = new PixelSize((int)content.Bounds.Width, (int)content.Bounds.Height);
-            using var bmp = new RenderTargetBitmap(size);
+            var size = new PixelSize((int)content.Bounds.Width * 2, (int)content.Bounds.Height * 2);
+            using var bmp = new RenderTargetBitmap(size, new Vector(192, 192));
             bmp.Render(content);
             bmp.Save(Path.Combine(folder, $"page{i}.png"), PngBitmapEncoderOptions.Default);
         }
+        for (var i = 0; i < MainWindow.PageCount; i++)
+        {
+            _vm!.PageIndex = i;
+            await Task.Delay(400);
+            var page = new PixelSize((int)_window!.Bounds.Width * 2, (int)_window.Bounds.Height * 2);
+            using var full = new RenderTargetBitmap(page, new Vector(192, 192));
+            full.Render(_window);
+            full.Save(Path.Combine(folder, $"window{i}.png"), PngBitmapEncoderOptions.Default);
+        }
         _vm!.PageIndex = 0;
         await Task.Delay(400);
-        var whole = new PixelSize((int)_window!.Bounds.Width, (int)_window.Bounds.Height);
-        using (var shot = new RenderTargetBitmap(whole))
+        var whole = new PixelSize((int)_window!.Bounds.Width * 2, (int)_window.Bounds.Height * 2);
+        using (var shot = new RenderTargetBitmap(whole, new Vector(192, 192)))
         {
             shot.Render(_window);
             shot.Save(Path.Combine(folder, "window.png"), PngBitmapEncoderOptions.Default);

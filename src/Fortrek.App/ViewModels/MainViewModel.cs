@@ -164,9 +164,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string RateSummary => HasEditor ? $"{Editor.ReportRate.Value.ToHz():N0} Hz" : "—";
     public string LightSummary => !HasEditor ? "—" : Editor.LightIsOn ? $"{Editor.LightMode.Name} ({Editor.BrightnessPercent}%)" : "Desligada";
     public string PowerSummary => (_battery is { } b ? $"{b}%" : "—") + (_isCharging ? " · carregando" : HasEditor ? $" · repouso {Editor.SleepTime.Name}" : "");
-    public string ConnectionDetail => _mouse.State switch
+    public string ConnectionDetail => State switch
     {
-        ConnectionState.Connected => _mouse.DeviceName?.Contains("USB") == true ? "Conectado (cabo USB)" : "Conectado (sem fio)",
+        ConnectionState.Connected => _mouse.DeviceName?.Contains("USB") == true && !_demo ? "Conectado (cabo USB)" : "Conectado (sem fio)",
         ConnectionState.ReceiverOnly => "Em repouso — mova o mouse",
         _ => "Desconectado",
     };
@@ -346,14 +346,37 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _mouse.Start();
     }
 
+    private bool _demo;
+
+    /// <summary>
+    /// README screenshots (<c>--snapshot &lt;pasta&gt; --demo</c>): shows a sample mouse instead of opening the receiver.
+    /// </summary>
+    public void StartDemo()
+    {
+        _demo = true;
+        var sample = new MouseSettings
+        {
+            DpiColors =
+            [
+                new(0xFF, 0x3D, 0x5A), new(0xFF, 0x9F, 0x1C), new(0x00, 0xC8, 0x96), new(0x00, 0xB0, 0xFF),
+                new(0x7C, 0x4D, 0xFF), new(0xFF, 0x3D, 0x9A), new(0xFF, 0xFF, 0xFF), new(0xFF, 0xFF, 0xFF),
+            ],
+        };
+        OnStateChanged();
+        OnSettingsLoaded(sample);
+        OnBattery(new BatteryStatus(82, 3950, false, false));
+        StatusMessage = "";
+    }
+
     // ---------- Status ----------
-    public bool IsConnected => _mouse.State == ConnectionState.Connected;
+    public bool IsConnected => _demo || _mouse.State == ConnectionState.Connected;
+    private ConnectionState State => _demo ? ConnectionState.Connected : _mouse.State;
     public bool HasBattery => _battery is not null;
     public bool HasEditor => _active.Model.Settings is not null;
 
-    public string ConnectionText => _mouse.State switch
+    public string ConnectionText => State switch
     {
-        ConnectionState.Connected => _mouse.DeviceName ?? "Conectado",
+        ConnectionState.Connected => _demo ? "Mouse Fortrek 2.4G" : _mouse.DeviceName ?? "Conectado",
         ConnectionState.ReceiverOnly => _battery is null ? "Receptor conectado — mova o mouse" : "Mouse em repouso",
         _ => CompxDevice.LastOpenError is null ? "Procurando mouse…" : "Sem acesso ao receptor",
     };
@@ -472,7 +495,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(ConnectionText));
         OnPropertyChanged(nameof(FirmwareText));
-        if (_mouse.State == ConnectionState.Disconnected)
+        if (State == ConnectionState.Disconnected)
         {
             // receiver unplugged: forget the reading. While the mouse only sleeps, keep the last one.
             BatteryPercent = null;
