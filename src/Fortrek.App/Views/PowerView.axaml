@@ -1,0 +1,86 @@
+<UserControl x:Class="Fortrek.App.Views.PowerView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+        <Style Selector="Border.bar">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="Border.bar.charging">
+            <Setter Property="Background" Value="{StaticResource Warn}" />
+        </Style>
+        <Style Selector="Border.bar.low">
+            <Setter Property="Background" Value="{StaticResource Danger}" />
+        </Style>
+        <Style Selector="TextBlock.big.low">
+            <Setter Property="Foreground" Value="{StaticResource Danger}" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left">
+            <TextBlock Text="Energia" Classes="h1" />
+            <TextBlock Text="Bateria, suspensão e alertas." Classes="caption" Margin="0,0,0,18" />
+
+            <Border Classes="card">
+                <Grid ColumnDefinitions="Auto,*">
+                    <TextBlock Text="{Binding BatteryText}" FontSize="44" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Classes="big" Classes.low="{Binding BatteryLow}" />
+                    <StackPanel Grid.Column="1" Margin="22,0,0,0" VerticalAlignment="Center">
+                        <Border Height="10" CornerRadius="5" Background="#2A303C" Width="320" HorizontalAlignment="Left">
+                            <Border HorizontalAlignment="Left" CornerRadius="5" Classes="bar"
+                                    Classes.charging="{Binding IsCharging}" Classes.low="{Binding BatteryLow}"
+                                    Width="{Binding BatteryPercent, Converter={StaticResource PercentToWidth}, ConverterParameter=320}" />
+                        </Border>
+                        <TextBlock Text="{Binding BatteryDetail}" Classes="caption" Margin="0,6,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" IsVisible="{Binding IsCharging}">
+                            <PathIcon Data="{StaticResource Icon.Bolt}" Width="14" Height="14" Foreground="{StaticResource Warn}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding ChargeText}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Warn}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ChargeEtaText}" FontSize="13" Margin="0,4,0,0" IsVisible="{Binding IsCharging}" />
+                        <TextBlock Text="A leitura da bateria é atualizada a cada 15 segundos." Classes="caption" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Text="Alerta de bateria fraca" Classes="h2" />
+                    <Grid ColumnDefinitions="*,220,56">
+                        <StackPanel>
+                            <TextBlock Text="Avisar quando a bateria chegar a" Classes="label" />
+                            <TextBlock Text="Mostra uma notificação do sistema e deixa o ícone da bandeja vermelho." Classes="caption" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="5" Maximum="50" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding LowBatteryPercent}" />
+                        <TextBlock Grid.Column="2" Classes="label" HorizontalAlignment="Right">
+                            <Run Text="{Binding LowBatteryPercent, Mode=OneWay}" /><Run Text="%" />
+                        </TextBlock>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" IsEnabled="{Binding HasEditor}">
+                <StackPanel DataContext="{Binding Editor}">
+                    <TextBlock Text="Suspensão" Classes="h2" />
+                    <Grid ColumnDefinitions="*,220">
+                        <StackPanel>
+                            <TextBlock Text="Suspender o mouse após" Classes="label" />
+                            <TextBlock Text="Tempo parado até o mouse entrar em modo de economia. Basta mexer para acordar." Classes="caption" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding SleepTimes}" SelectedItem="{Binding SleepTime}" DisplayMemberBinding="{Binding Name}" />
+                    </Grid>
+                    <TextBlock Text="Também apaga as luzes quando o mouse fica parado por esse tempo." Classes="caption" Margin="0,6,0,0" />
+                    <TextBlock Text="Modo alto desempenho" Classes="h2" Margin="0,22,0,8" />
+                    <Grid ColumnDefinitions="*,220">
+                        <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding HighPerformance}">
+                            <StackPanel>
+                                <TextBlock Text="Manter o sensor em alto desempenho" />
+                                <TextBlock Text="Resposta máxima logo após parar o mouse, com mais consumo de bateria." Classes="caption" />
+                            </StackPanel>
+                        </CheckBox>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding HighPerformanceTimes}" SelectedItem="{Binding HighPerformanceTime}"
+                                  DisplayMemberBinding="{Binding Name}" IsEnabled="{Binding HighPerformance}" VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

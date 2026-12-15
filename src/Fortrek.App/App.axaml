@@ -1,0 +1,25 @@
+<Application x:Class="Fortrek.App.App"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="using:Fortrek.App.Infrastructure"
+             Name="Fortrek Plus"
+             RequestedThemeVariant="Dark">
+    <Application.Styles>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Dark" Accent="#00C896" RegionColor="#0B0E12" AltHigh="#0B0E12"
+                                       BaseHigh="#E8EAF0" ChromeMediumLow="#1F2430" ListLow="#1F2430" ListMedium="#2A303C" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+        <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
+        <StyleInclude Source="avares://FortrekPlus/Themes/Dark.axaml" />
+    </Application.Styles>
+    <Application.Resources>
+        <infra:LogScaleConverter x:Key="LogScale" />
+        <infra:BoolToOpacityConverter x:Key="BoolToOpacity" />
+        <infra:PercentToWidthConverter x:Key="PercentToWidth" />
+        <infra:IntEqualsConverter x:Key="IntEquals" />
+        <infra:IsZeroConverter x:Key="IsZero" />
+        <infra:BoolToTextConverter x:Key="BoolToText" />
+    </Application.Resources>
+</Application>

@@ -1,0 +1,67 @@
+<UserControl x:Class="Fortrek.App.Views.LightingView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left" IsEnabled="{Binding HasEditor}">
+            <TextBlock Text="Iluminação" Classes="h1" />
+            <TextBlock Text="Efeitos do LED. As cores de cada estágio de DPI ficam na página Desempenho."
+                       Classes="caption" Margin="0,0,0,18" />
+
+            <StackPanel DataContext="{Binding Editor}">
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Text="Efeito principal" Classes="h2" />
+                        <Grid Margin="0,0,0,14" ColumnDefinitions="*,260">
+                            <TextBlock Text="Modo" Classes="label" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding LightModes}" SelectedItem="{Binding LightMode}" DisplayMemberBinding="{Binding Name}" />
+                        </Grid>
+                        <Grid Margin="0,0,0,14" IsVisible="{Binding LightUsesColor}" ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Cor" Classes="label" />
+                            <Button Grid.Column="1" Classes="swatch" Width="64" Height="28" Background="{Binding LightBrush}"
+                                    Command="{Binding PickLightColorCommand}" ToolTip.Tip="Escolher cor" />
+                        </Grid>
+                        <Grid Margin="0,0,0,14" IsEnabled="{Binding LightIsOn}" ColumnDefinitions="*,260,56">
+                            <TextBlock Text="Brilho" Classes="label" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Brightness}" />
+                            <TextBlock Grid.Column="2" Classes="label" HorizontalAlignment="Right">
+                                <Run Text="{Binding BrightnessPercent, Mode=OneWay}" /><Run Text="%" />
+                            </TextBlock>
+                        </Grid>
+                        <Grid Margin="0,0,0,14" IsEnabled="{Binding LightIsOn}" ColumnDefinitions="*,260,56">
+                            <TextBlock Text="Velocidade" Classes="label" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Speed}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Speed}" Classes="label" HorizontalAlignment="Right" />
+                        </Grid>
+                        <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding LightOffWhileMoving}" IsEnabled="{Binding LightIsOn}">
+                            <StackPanel>
+                                <TextBlock Text="Apagar as luzes enquanto o mouse se move" />
+                                <TextBlock Text="O LED só acende com o mouse parado; economiza bateria durante o uso." Classes="caption" />
+                            </StackPanel>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Text="Indicador de DPI" Classes="h2" />
+                        <TextBlock Text="Luz que mostra a cor do estágio de DPI atual." Classes="caption" Margin="0,0,0,12" />
+                        <Grid Margin="0,0,0,14" ColumnDefinitions="*,260">
+                            <TextBlock Text="Efeito" Classes="label" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding DpiLightModes}" SelectedItem="{Binding DpiLightMode}" DisplayMemberBinding="{Binding Name}" />
+                        </Grid>
+                        <Grid Margin="0,0,0,14" IsEnabled="{Binding DpiLightIsOn}" ColumnDefinitions="*,260,56">
+                            <TextBlock Text="Brilho" Classes="label" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding DpiBrightness}" />
+                            <TextBlock Grid.Column="2" Text="{Binding DpiBrightness}" Classes="label" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Grid IsEnabled="{Binding DpiLightIsOn}" ColumnDefinitions="*,260,56">
+                            <TextBlock Text="Velocidade da respiração" Classes="label" />
+                            <Slider Grid.Column="1" Minimum="1" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding DpiSpeed}" />
+                            <TextBlock Grid.Column="2" Text="{Binding DpiSpeed}" Classes="label" HorizontalAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

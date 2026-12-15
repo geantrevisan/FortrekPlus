@@ -203,3 +203,24 @@ public class KeyTableTests
         Assert.Equal(new KeyStroke(KeyKind.Modifier, 0x10), KeyNames.FromVirtualKey(0xA3));
     }
 }
+
+public class PortableHidTests
+{
+    // Vendor collection (page 0xFF00) with report ID 8 and 16 data bytes in each direction, like the receiver's.
+    private static readonly byte[] VendorDescriptor =
+    [
+        0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x08,
+        0x09, 0x01, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x10, 0x81, 0x02,
+        0x09, 0x01, 0x91, 0x02, 0xC0,
+    ];
+
+    [Fact]
+    public void Report_lengths_include_the_report_id_like_windows()
+    {
+        var desc = new HidSharp.Reports.ReportDescriptor(VendorDescriptor);
+        var item = Assert.Single(desc.DeviceItems);
+        Assert.Equal(0xFF000001u, item.Usages.GetAllValues().First());
+        Assert.Equal(Fortrek.Core.Protocol.CompxDevice.ReportLength, item.InputReports.Max(r => r.Length));
+        Assert.Equal(Fortrek.Core.Protocol.CompxDevice.ReportLength, item.OutputReports.Max(r => r.Length));
+    }
+}

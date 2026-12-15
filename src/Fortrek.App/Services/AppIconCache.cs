@@ -1,38 +1,21 @@
-using System.IO;
-using System.Diagnostics;
-using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 
 namespace Fortrek.App.Services;
 
-/// <summary>Resolves an executable's icon from a known path or from a running process with that name.</summary>
+/// <summary>Resolves a program's icon from a known path or from a running process with that name (Windows only).</summary>
 public static class AppIconCache
 {
-    private static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, Bitmap?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    public static string? FindPath(string exeName)
-    {
-        try
-        {
-            foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exeName)))
-            {
-                using (p)
-                {
-                    try { if (p.MainModule?.FileName is { } f) return f; } catch { /* access denied (elevated / protected) */ }
-                }
-            }
-        }
-        catch { /* ignore */ }
-        return null;
-    }
+    public static Bitmap? Get(string exeName, string? knownPath) =>
+        OperatingSystem.IsWindowsVersionAtLeast(6, 1) ? GetWin32(exeName, knownPath) : null;
 
-    public static ImageSource? Get(string exeName, string? knownPath)
+    [System.Runtime.Versioning.SupportedOSPlatform("windows6.1")]
+    private static Bitmap? GetWin32(string exeName, string? knownPath)
     {
         if (Cache.TryGetValue(exeName, out var cached) && cached is not null) return cached;
-        var path = knownPath is not null && File.Exists(knownPath) ? knownPath : FindPath(exeName);
-        ImageSource? img = null;
+        var path = knownPath is not null && File.Exists(knownPath) ? knownPath : PlatformApps.FindExecutablePath(exeName);
+        Bitmap? img = null;
         if (path is not null)
         {
             try
@@ -40,8 +23,11 @@ public static class AppIconCache
                 using var icon = System.Drawing.Icon.ExtractAssociatedIcon(path);
                 if (icon is not null)
                 {
-                    img = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                    img.Freeze();
+                    using var bmp = icon.ToBitmap();
+                    using var ms = new MemoryStream();
+                    bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                    ms.Position = 0;
+                    img = new Bitmap(ms);
                 }
             }
             catch { /* ignore */ }

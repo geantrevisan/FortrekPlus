@@ -12,7 +12,7 @@ $exe = Join-Path $target 'FortrekPlus.exe'
 
 if (-not $NoBuild) {
     Write-Host 'Compilando (Release, executável único)...' -ForegroundColor Cyan
-    dotnet publish (Join-Path $root 'src\Fortrek.App\Fortrek.App.csproj') -c Release -o $publishDir --nologo -v q
+    dotnet publish (Join-Path $root 'src\Fortrek.App\Fortrek.App.csproj') -c Release -r win-x64 -o $publishDir --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'Falha na compilação.' }
 }
 

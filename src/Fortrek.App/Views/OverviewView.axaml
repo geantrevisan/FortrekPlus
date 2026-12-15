@@ -1,0 +1,430 @@
+<UserControl x:Class="Fortrek.App.Views.OverviewView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="using:Fortrek.App.Infrastructure">
+    <UserControl.Styles>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Fill" Value="{StaticResource Subtle}" />
+        </Style>
+        <Style Selector="Ellipse.dot.on">
+            <Setter Property="Fill" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="TextBlock.big.low">
+            <Setter Property="Foreground" Value="{StaticResource Danger}" />
+        </Style>
+        <Style Selector="Border.bar">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="Border.bar.charging">
+            <Setter Property="Background" Value="{StaticResource Warn}" />
+        </Style>
+        <Style Selector="Border.bar.low">
+            <Setter Property="Background" Value="{StaticResource Danger}" />
+        </Style>
+        <Style Selector="Border.stageRow.active">
+            <Setter Property="Background" Value="#0F2A23" />
+            <Setter Property="BorderBrush" Value="#1F5A48" />
+        </Style>
+        <Style Selector="Button.stageNum.active">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="#0B0D10" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,16">
+            <TextBlock Text="Visão Geral" Classes="h1" />
+            <TextBlock Text="Status do mouse e acesso rápido às configurações mais usadas." Classes="caption" Margin="0,0,0,18" />
+
+            <!-- ===== Top: device + quick shortcuts ===== -->
+            <Grid Margin="0,0,0,14" ColumnDefinitions="1.25*,14,*">
+
+                <!-- Device card -->
+                <Border Classes="card" Margin="0" Padding="22,20">
+                    <Grid ColumnDefinitions="170,*">
+
+                        <!-- Mouse illustration with LED glow -->
+                        <Grid Width="150" Height="190" VerticalAlignment="Center">
+                            <Ellipse Width="130" Height="160" Fill="{Binding GlowBrush}" Opacity="0.45">
+                                <Ellipse.Effect>
+                                    <BlurEffect Radius="48" />
+                                </Ellipse.Effect>
+                            </Ellipse>
+                            <Viewbox Width="112" Height="180">
+                                <Canvas Width="120" Height="200">
+                                    <Path Data="M60,1 C96,1 116,32 116,82 L116,140 C116,180 92,199 60,199 C28,199 4,180 4,140 L4,82 C4,32 24,1 60,1 Z"
+                                          Stroke="#3A4452" StrokeThickness="1.5">
+                                        <Path.Fill>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                                <GradientStop Color="#2C3440" Offset="0" />
+                                                <GradientStop Color="#141920" Offset="0.7" />
+                                                <GradientStop Color="#0E1217" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Path.Fill>
+                                    </Path>
+                                    <!-- button split + seam -->
+                                    <Path Data="M60,3 L60,72" Stroke="#0A0D11" StrokeThickness="2" />
+                                    <Path Data="M6,76 C30,84 90,84 114,76" Stroke="#0A0D11" StrokeThickness="2" />
+                                    <!-- wheel -->
+                                    <Rectangle Canvas.Left="54" Canvas.Top="22" Width="12" Height="30" RadiusX="6" RadiusY="6"
+                                               Fill="#0B0E12" Stroke="#4A5564" StrokeThickness="1" />
+                                    <Rectangle Canvas.Left="57.5" Canvas.Top="27" Width="5" Height="20" RadiusX="2.5" RadiusY="2.5"
+                                               Fill="{Binding GlowBrush}" />
+                                    <!-- LED strip -->
+                                    <Path Data="M11,112 C11,168 34,191 60,191 C86,191 109,168 109,112"
+                                          Stroke="{Binding GlowBrush}" StrokeThickness="3.5" StrokeLineCap="Round" />
+                                    <!-- logo -->
+                                    <Path Data="M52,140 L60,128 L68,140 L60,152 Z" Fill="{Binding GlowBrush}" Opacity="0.9" />
+                                </Canvas>
+                            </Viewbox>
+                        </Grid>
+
+                        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Mouse Fortrek" FontSize="22" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                                         Classes="dot" Classes.on="{Binding IsConnected}" />
+                                <TextBlock Text="{Binding ConnectionDetail}" Foreground="{StaticResource Subtle}" />
+                            </StackPanel>
+
+                            <Grid Margin="0,14,0,0" IsVisible="{Binding HasBattery}" ColumnDefinitions="Auto,Auto,*">
+                                <TextBlock Text="{Binding BatteryText}" FontSize="30" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Classes="big" Classes.low="{Binding BatteryLow}" />
+                                <Grid Grid.Column="1" VerticalAlignment="Center" Margin="12,0,10,0">
+                                    <Border Width="34" Height="17" CornerRadius="3.5" BorderBrush="{StaticResource Subtle}" BorderThickness="1.5" Padding="2">
+                                        <Border HorizontalAlignment="Left" CornerRadius="1.5" Classes="bar"
+                                                Classes.charging="{Binding IsCharging}" Classes.low="{Binding BatteryLow}"
+                                                Width="{Binding BatteryPercent, Converter={StaticResource PercentToWidth}, ConverterParameter=27}" />
+                                    </Border>
+                                    <Border Width="3" Height="7" Background="{StaticResource Subtle}" HorizontalAlignment="Right" Margin="0,0,-4,0" CornerRadius="0,1.5,1.5,0" />
+                                </Grid>
+                                <TextBlock Grid.Column="2" Text="{Binding BatteryDetail}" Classes="caption" VerticalAlignment="Center" />
+                            </Grid>
+                            <StackPanel Margin="0,6,0,0" IsVisible="{Binding IsCharging}">
+                                <StackPanel Orientation="Horizontal">
+                                    <PathIcon Data="{StaticResource Icon.Bolt}" Classes="small" Foreground="{StaticResource Warn}" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding ChargeText}" FontWeight="SemiBold" Foreground="{StaticResource Warn}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ChargeEtaText}" Classes="caption" Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="Perfil ativo" Classes="caption" Margin="0,16,0,4" />
+                            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding ActiveProfile}" DisplayMemberBinding="{Binding Name}"
+                                      MaxWidth="320" HorizontalAlignment="Stretch" />
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Classes="accentOutline" Command="{Binding NewProfileAndEditCommand}" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <PathIcon Data="{StaticResource Icon.Add}" Width="12" Height="12" Margin="0,0,8,0" Classes="accent" />
+                                        <TextBlock Text="Novo perfil" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding EditActiveProfileCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <PathIcon Data="{StaticResource Icon.Edit}" Width="12" Height="12" Margin="0,0,8,0" />
+                                        <TextBlock Text="Editar" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Quick shortcuts -->
+                <Border Grid.Column="2" Classes="card" Margin="0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Atalhos rápidos" Classes="cardTitle" Margin="0,0,0,12" />
+                        <UniformGrid Rows="2" Columns="2">
+                            <Button Classes="tile" Margin="0,0,6,6" Command="{Binding NavigateCommand}" CommandParameter="1">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Classes="badge" Width="38" Height="38">
+                                        <PathIcon Data="{StaticResource Icon.Speed}" Classes="accent" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="DPI" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding DpiSummary}" Classes="caption" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <PathIcon Grid.Column="2" Classes="chevron" />
+                                </Grid>
+                            </Button>
+                            <Button Classes="tile" Margin="6,0,0,6" Command="{Binding NavigateCommand}" CommandParameter="1">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Classes="badge" Width="38" Height="38">
+                                        <PathIcon Data="{StaticResource Icon.Pulse}" Classes="accent" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Polling Rate" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding RateSummary}" Classes="caption" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <PathIcon Grid.Column="2" Classes="chevron" />
+                                </Grid>
+                            </Button>
+                            <Button Classes="tile" Margin="0,6,6,0" Command="{Binding NavigateCommand}" CommandParameter="3">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Classes="badge" Width="38" Height="38">
+                                        <PathIcon Data="{StaticResource Icon.Color}" Classes="accent" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Iluminação" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding LightSummary}" Classes="caption" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <PathIcon Grid.Column="2" Classes="chevron" />
+                                </Grid>
+                            </Button>
+                            <Button Classes="tile" Margin="6,6,0,0" Command="{Binding NavigateCommand}" CommandParameter="4">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Classes="badge" Width="38" Height="38">
+                                        <PathIcon Data="{StaticResource Icon.Battery}" Classes="accent" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Bateria" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding PowerSummary}" Classes="caption" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <PathIcon Grid.Column="2" Classes="chevron" />
+                                </Grid>
+                            </Button>
+                        </UniformGrid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===== Section strip ===== -->
+            <Border Classes="card" Padding="6" Margin="0,0,0,14">
+                <UniformGrid Rows="1">
+                    <Button Classes="sectionTab active" Command="{Binding NavigateCommand}" CommandParameter="1">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource Icon.Speed}" Margin="0,0,10,0" Classes="accent" />
+                            <TextBlock Text="Desempenho (DPI e Taxa)" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="sectionTab" Command="{Binding NavigateCommand}" CommandParameter="2">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource Icon.Mouse}" Margin="0,0,10,0" />
+                            <TextBlock Text="Botões" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="sectionTab" Command="{Binding NavigateCommand}" CommandParameter="3">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource Icon.Color}" Margin="0,0,10,0" />
+                            <TextBlock Text="Iluminação" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="sectionTab" Command="{Binding NavigateCommand}" CommandParameter="4">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource Icon.Battery}" Margin="0,0,10,0" />
+                            <TextBlock Text="Energia" />
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
+            </Border>
+
+            <!-- ===== Performance row ===== -->
+            <Grid Margin="0,0,0,14" ColumnDefinitions="1.35*,14,*,14,*">
+
+                <!-- DPI stages -->
+                <Border Classes="card" Margin="0" IsEnabled="{Binding HasEditor}">
+                    <StackPanel DataContext="{Binding Editor}">
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Classes="link"
+                                    Command="{Binding $parent[UserControl].DataContext.NavigateCommand}" CommandParameter="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Ajustar" />
+                                    <PathIcon Data="{StaticResource Icon.ChevronRight}" Classes="tiny" Margin="6,1,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Classes="cardTitle">
+                                <Run Text="DPI " /><Run Text="{Binding StageCount, Mode=OneWay, StringFormat=({0} estágios)}" Foreground="{StaticResource Subtle}" FontWeight="Normal" FontSize="13" />
+                            </TextBlock>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Stages}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Classes="stageRow" Classes.active="{Binding IsActive}" CornerRadius="9" Padding="8,5" Margin="0,2"
+                                            BorderThickness="1" BorderBrush="Transparent" IsVisible="{Binding IsEnabled}">
+                                        <Grid ColumnDefinitions="34,28,*,74">
+                                            <Button Classes="stageNum" Classes.active="{Binding IsActive}" Width="26" Height="26" Padding="0" Content="{Binding Number}" FontSize="12"
+                                                    Command="{Binding $parent[ItemsControl].DataContext.SelectStageCommand}"
+                                                    CommandParameter="{Binding}" ToolTip.Tip="Ativar este estágio" HorizontalAlignment="Left" />
+                                            <Button Grid.Column="1" Classes="swatch" Width="18" Height="18" Command="{Binding PickColorCommand}"
+                                                    Background="{Binding Brush}" ToolTip.Tip="Cor do estágio" HorizontalAlignment="Left" />
+                                            <Slider Grid.Column="2" Margin="4,0,10,0"
+                                                    Minimum="3.912023" Maximum="10.085809" SmallChange="0.02" LargeChange="0.2"
+                                                    Value="{Binding Dpi, Converter={StaticResource LogScale}}" />
+                                            <TextBox Grid.Column="3" Classes="compact" Text="{Binding Dpi, UpdateSourceTrigger=LostFocus}"
+                                                     infra:InputBehaviors.CommitOnEnter="True" HorizontalContentAlignment="Right" ToolTip.Tip="50 – 24000 (Enter para aplicar)" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Polling rate -->
+                <Border Grid.Column="2" Classes="card" Margin="0" IsEnabled="{Binding HasEditor}">
+                    <StackPanel DataContext="{Binding Editor}">
+                        <TextBlock Text="Polling Rate" Classes="cardTitle" Margin="0,0,0,12" />
+                        <ListBox Theme="{StaticResource PillChoice}" ItemsSource="{Binding ReportRates}"
+                                 SelectedItem="{Binding ReportRate}" DisplayMemberBinding="{Binding Name}" />
+                        <TextBlock Text="Valores em Hz." Classes="caption" Margin="0,2,0,0" />
+                        <Border Classes="chip" Margin="0,12,0,0" HorizontalAlignment="Left" Background="#0F2A23" Padding="10,6" CornerRadius="8">
+                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#9FE7CF"
+                                       Text="Recomendado: 1.000 Hz — melhor equilíbrio entre resposta e bateria." />
+                        </Border>
+                        <Button Classes="link" Margin="0,12,0,0" HorizontalAlignment="Left"
+                                Command="{Binding $parent[UserControl].DataContext.NavigateCommand}" CommandParameter="1">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Medir taxa real" />
+                                <PathIcon Data="{StaticResource Icon.ChevronRight}" Classes="tiny" Margin="6,1,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- System pointer settings -->
+                <Border Grid.Column="4" Classes="card" Margin="0">
+                    <StackPanel>
+                        <TextBlock Text="Sensibilidade e precisão" Classes="cardTitle" />
+                        <TextBlock Text="{Binding PointerSettingsText}" Classes="caption" Margin="0,2,0,10" />
+
+                        <StackPanel IsVisible="{Binding CanSetPointerSpeed}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding WinPointerSpeed}" Classes="label" />
+                                <TextBlock Text="Velocidade do ponteiro" FontSize="12.5" />
+                            </DockPanel>
+                            <Slider Minimum="1" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,4,0,10"
+                                    Value="{Binding WinPointerSpeed}" />
+                        </StackPanel>
+
+                        <StackPanel IsVisible="{Binding CanSetDoubleClick}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Classes="label">
+                                    <Run Text="{Binding WinDoubleClickMs, Mode=OneWay}" /><Run Text=" ms" />
+                                </TextBlock>
+                                <TextBlock Text="Clique duplo" FontSize="12.5" />
+                            </DockPanel>
+                            <Slider Minimum="200" Maximum="900" TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,4,0,10"
+                                    Value="{Binding WinDoubleClickMs}" />
+                        </StackPanel>
+
+                        <StackPanel IsVisible="{Binding CanSetScrollLines}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding WinScrollLines}" Classes="label" />
+                                <TextBlock Text="Linhas por rolagem" FontSize="12.5" />
+                            </DockPanel>
+                            <Slider Minimum="1" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,4,0,10"
+                                    Value="{Binding WinScrollLines}" />
+                        </StackPanel>
+
+                        <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding WinEnhancePrecision}" Margin="0,2,0,0"
+                                  IsVisible="{Binding CanSetAcceleration}">
+                            <StackPanel>
+                                <TextBlock Text="Aceleração do ponteiro" FontSize="12.5" />
+                                <TextBlock Text="Desligue para mira consistente." Classes="caption" />
+                            </StackPanel>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===== Bottom row ===== -->
+            <Grid Margin="0,0,0,14" ColumnDefinitions="*,14,*,14,*">
+
+                <!-- Profiles per app -->
+                <Border Classes="card" Margin="0">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="link" Command="{Binding NavigateCommand}" CommandParameter="5">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Ver todos" />
+                                    <PathIcon Data="{StaticResource Icon.ChevronRight}" Classes="tiny" Margin="6,1,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="Perfis por app" Classes="cardTitle" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding ProfilesSummary}" Classes="caption" Margin="0,2,0,12" />
+                        <StackPanel Orientation="Horizontal">
+                            <ItemsControl ItemsSource="{Binding AllAppIcons}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Width="40" Height="40" CornerRadius="10" Background="#1C232D" Margin="0,0,8,0" ToolTip.Tip="{Binding Name}">
+                                            <Grid>
+                                                <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <Image Source="{Binding Icon}" Width="26" Height="26" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Width="40" Height="40" Padding="0" Command="{Binding NavigateCommand}" CommandParameter="5" ToolTip.Tip="Associar um app a um perfil">
+                                <PathIcon Data="{StaticResource Icon.Add}" Classes="small" />
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Macros -->
+                <Border Grid.Column="2" Classes="card" Margin="0">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="badge" VerticalAlignment="Top">
+                            <PathIcon Data="{StaticResource Icon.Keyboard}" Width="18" Height="18" Classes="accent" HorizontalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                            <TextBlock Text="Macros" Classes="cardTitle" />
+                            <TextBlock Text="Sequências de teclas e cliques nos botões do mouse." Classes="caption" Margin="0,2,0,12" />
+                            <Button Classes="accentOutline" Content="Gerenciar macros" HorizontalAlignment="Left"
+                                    Command="{Binding NavigateCommand}" CommandParameter="6" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Backup -->
+                <Border Grid.Column="4" Classes="card" Margin="0">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="badge" VerticalAlignment="Top">
+                            <PathIcon Data="{StaticResource Icon.Copy}" Width="18" Height="18" Classes="accent" HorizontalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                            <TextBlock Text="Backup" Classes="cardTitle" />
+                            <TextBlock Text="Exporte ou importe todos os perfis em JSON." Classes="caption" Margin="0,2,0,12" />
+                            <WrapPanel>
+                                <Button Content="Exportar" Command="{Binding ExportCommand}" Margin="0,0,6,6" />
+                                <Button Content="Importar" Command="{Binding ImportCommand}" Margin="0,0,6,6" />
+                                <Button Content="Abrir pasta" Command="{Binding OpenDataFolderCommand}" Margin="0,0,0,6" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ===== Tips ===== -->
+            <Border Classes="card" Padding="18,12" Background="#101A17" BorderBrush="#1E3A31">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding ToggleTipsCommand}" ToolTip.Tip="Mostrar todas as dicas">
+                            <PathIcon Data="{StaticResource Icon.ChevronDown}" Width="12" Height="12" />
+                        </Button>
+                        <PathIcon Data="{StaticResource Icon.Lightbulb}" Classes="accent" Margin="0,0,12,0" />
+                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                            <Run Text="Dicas de otimização: " FontWeight="SemiBold" /><Run Text="{Binding FirstTip, Mode=OneWay}" Foreground="{StaticResource Subtle}" />
+                        </TextBlock>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Tips}" Margin="30,10,0,2" IsVisible="{Binding TipsExpanded}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="0,3" TextWrapping="Wrap" FontSize="12.5">
+                                    <Run Text="•  " Foreground="{StaticResource Accent}" /><Run Text="{Binding Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

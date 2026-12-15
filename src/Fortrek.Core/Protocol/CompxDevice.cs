@@ -34,25 +34,43 @@ public sealed class CompxDevice : IDisposable
 
     public static IEnumerable<HidDeviceInfo> FindCandidates() =>
         HidDevice.Enumerate(VendorId)
-            .Where(d => d.UsagePage >= 0xFF00 && d.InputReportLength == ReportLength && d.OutputReportLength == ReportLength)
+            .Where(IsCandidate)
+            .DistinctBy(d => d.Path)
             .OrderBy(d => KnownProducts.ContainsKey(d.ProductId) ? 0 : 1)
-            .ThenBy(d => d.ProductId == 0xF511 ? 0 : 1); // prefer cable when both are present
+            .ThenBy(d => d.ProductId == 0xF511 ? 0 : 1) // prefer cable when both are present
+            .ThenBy(d => d.InputReportLength == ReportLength && d.OutputReportLength == ReportLength ? 0 : 1);
+
+    /// <summary>
+    /// The vendor collection (usage page 0xFF00+) with 17-byte reports. Linux/macOS share one node per interface,
+    /// where the reported lengths may be the interface maximum, so larger reports are accepted there too.
+    /// </summary>
+    internal static bool IsCandidate(HidDeviceInfo d) =>
+        d.UsagePage >= 0xFF00 && (OperatingSystem.IsWindows()
+            ? d.InputReportLength == ReportLength && d.OutputReportLength == ReportLength
+            : d.InputReportLength >= ReportLength && d.OutputReportLength >= ReportLength);
+
+    /// <summary>Why the last <see cref="OpenFirst"/> found a candidate but could not open it (e.g. missing udev rule), or null.</summary>
+    public static string? LastOpenError { get; private set; }
 
     public static CompxDevice Open(HidDeviceInfo info) => new(HidDevice.Open(info), info.ProductId != 0xF511);
 
     public static CompxDevice? OpenFirst()
     {
+        string? error = null;
         foreach (var info in FindCandidates())
         {
             try
             {
-                return new CompxDevice(HidDevice.Open(info), info.ProductId != 0xF511);
+                var dev = new CompxDevice(HidDevice.Open(info), info.ProductId != 0xF511);
+                LastOpenError = null;
+                return dev;
             }
-            catch (IOException)
+            catch (IOException e)
             {
-                // try next candidate
+                error ??= e.Message; // try next candidate
             }
         }
+        LastOpenError = error;
         return null;
     }
 

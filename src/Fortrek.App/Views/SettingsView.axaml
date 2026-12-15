@@ -1,0 +1,87 @@
+<UserControl x:Class="Fortrek.App.Views.SettingsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left">
+            <TextBlock Text="Ajustes e backup" Classes="h1" />
+            <TextBlock Text="Comportamento do aplicativo, cópia de segurança e manutenção do mouse." Classes="caption" Margin="0,0,0,18" />
+
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Text="Aplicativo" Classes="h2" />
+                    <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding StartWithSystem}" Margin="0,2,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Iniciar com o sistema" />
+                            <TextBlock Text="Abre direto na bandeja para trocar perfis e monitorar a bateria." Classes="caption" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding StartMinimized}" Margin="0,0,0,10">
+                        <TextBlock Text="Sempre iniciar minimizado na bandeja" />
+                    </CheckBox>
+                    <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding ShowOsd}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Mostrar aviso na tela ao trocar DPI ou perfil" />
+                            <TextBlock Text="Um aviso discreto na parte de baixo da tela, que some sozinho e não rouba o foco do jogo." Classes="caption" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding CloseToTray}">
+                        <StackPanel>
+                            <TextBlock Text="Fechar a janela mantém o app na bandeja" />
+                            <TextBlock Text="Necessário para a troca automática de perfis e o alerta de bateria." Classes="caption" />
+                        </StackPanel>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Text="Backup" Classes="h2" />
+                    <TextBlock Classes="caption" Margin="0,0,0,12"
+                               Text="Exporta todos os perfis (DPI, botões, luz, programas associados) e preferências para um arquivo .json. Importar substitui os perfis atuais." />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Classes="primary" Command="{Binding ExportCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource Icon.Upload}" Classes="small" Margin="0,0,8,0" />
+                                <TextBlock Text="Exportar backup" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding ImportCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource Icon.Download}" Classes="small" Margin="0,0,8,0" />
+                                <TextBlock Text="Importar backup" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding OpenDataFolderCommand}" Content="Abrir pasta de dados" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Text="Mouse" Classes="h2" />
+                    <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto">
+                        <StackPanel>
+                            <TextBlock Text="Ler configuração do mouse" Classes="label" />
+                            <TextBlock Text="Substitui o perfil ativo pelo que está gravado no mouse (útil depois de usar outro programa)." Classes="caption" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Ler do mouse" Command="{Binding ReloadCommand}" VerticalAlignment="Center" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel>
+                            <TextBlock Text="Restaurar padrões de fábrica" Classes="label" />
+                            <TextBlock Text="Apaga as configurações gravadas no mouse." Classes="caption" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Restaurar" Classes="danger" Command="{Binding FactoryResetCommand}" VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Text="Sobre" Classes="h2" />
+                    <TextBlock Classes="caption" Text="{Binding AboutText}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
