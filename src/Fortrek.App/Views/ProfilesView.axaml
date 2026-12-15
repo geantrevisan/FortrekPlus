@@ -1,0 +1,107 @@
+<UserControl x:Class="Fortrek.App.Views.ProfilesView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28,24,28,12" RowDefinitions="Auto,Auto,*">
+        <StackPanel>
+            <TextBlock Text="Perfis por app" Classes="h1" />
+            <TextBlock Classes="caption" Margin="0,0,0,14"
+                       Text="Cada perfil guarda uma configuração completa do mouse. Associe programas a um perfil e ele será ativado sozinho quando o programa estiver em primeiro plano; nos demais, vale o perfil padrão." />
+        </StackPanel>
+        <Border Grid.Row="1" Classes="card" Padding="18,12">
+            <StackPanel>
+                <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding AutoSwitch}">
+                    <TextBlock Text="Trocar de perfil automaticamente conforme o programa ativo" />
+                </CheckBox>
+                <TextBlock Text="{Binding AutoSwitchNote}" Classes="caption" Foreground="{StaticResource Warn}" Margin="0,6,0,0"
+                           IsVisible="{Binding AutoSwitchNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="260,14,*">
+            <!-- Profile list -->
+            <Border Classes="card" Padding="8" Margin="0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="6,8,6,4">
+                        <Button Command="{Binding NewProfileCommand}" ToolTip.Tip="Novo perfil" Margin="0,0,6,0">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource Icon.Add}" Width="12" Height="12" Margin="0,0,6,0" />
+                                <TextBlock Text="Novo" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding DuplicateProfileCommand}" ToolTip.Tip="Duplicar perfil selecionado" Margin="0,0,6,0">
+                            <PathIcon Data="{StaticResource Icon.Copy}" Width="14" Height="14" />
+                        </Button>
+                        <Button Command="{Binding DeleteProfileCommand}" ToolTip.Tip="Excluir perfil selecionado" Classes="danger">
+                            <PathIcon Data="{StaticResource Icon.Delete}" Width="14" Height="14" />
+                        </Button>
+                    </StackPanel>
+                    <ListBox Theme="{StaticResource PlainList}" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="14,*">
+                                    <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" HorizontalAlignment="Left"
+                                             IsVisible="{Binding IsActive}" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="caption">
+                                            <Run Text="{Binding Apps.Count, Mode=OneWay}" /><Run Text=" app(s)" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Details -->
+            <Border Grid.Column="2" Classes="card" Margin="0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="Nome" Classes="caption" Margin="0,0,0,4" />
+                        <TextBox Text="{Binding Selected.Name, UpdateSourceTrigger=LostFocus}" LostFocus="NameLostFocus" />
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button Classes="primary" Content="Ativar agora" Margin="0,0,8,0"
+                                    Command="{Binding ActivateProfileCommand}" CommandParameter="{Binding Selected}" />
+                            <Button Content="Definir como padrão" Command="{Binding SetDefaultCommand}" />
+                        </StackPanel>
+                        <TextBlock Classes="caption" Margin="0,8,0,0">
+                            <Run Text="Perfil padrão: " /><Run Text="{Binding DefaultProfileName, Mode=OneWay}" Foreground="{StaticResource Text}" />
+                            <Run Text=" · Ativo: " /><Run Text="{Binding ActiveProfile.Name, Mode=OneWay}" Foreground="{StaticResource Accent}" />
+                        </TextBlock>
+                        <TextBlock Text="Programas associados" Classes="h2" Margin="0,18,0,8" />
+                        <Grid Margin="0,0,0,8" ColumnDefinitions="*,Auto,Auto,Auto">
+                            <ComboBox ItemsSource="{Binding RunningApps}" SelectedItem="{Binding SelectedRunningApp}" MaxDropDownHeight="320"
+                                      ToolTip.Tip="Programas abertos agora" />
+                            <Button Grid.Column="1" Classes="icon" Margin="4,0" ToolTip.Tip="Atualizar lista"
+                                    Command="{Binding RefreshRunningAppsCommand}">
+                                <PathIcon Data="{StaticResource Icon.Refresh}" Classes="small" />
+                            </Button>
+                            <Button Grid.Column="2" Content="Adicionar" Margin="0,0,6,0" Command="{Binding AddRunningAppCommand}" />
+                            <Button Grid.Column="3" Content="{Binding BrowseAppLabel}" Command="{Binding BrowseAppCommand}" />
+                        </Grid>
+                    </StackPanel>
+                    <Grid>
+                        <ListBox Theme="{StaticResource PlainList}" ItemsSource="{Binding Selected.Apps}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remover"
+                                                Command="{Binding $parent[UserControl].DataContext.RemoveAppCommand}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Data="{StaticResource Icon.Dismiss}" Width="12" Height="12" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="Nenhum programa. Este perfil só é ativado manualmente (ou se for o padrão)." Classes="caption"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="280"
+                                   IsVisible="{Binding Selected.Apps.Count, Converter={StaticResource IsZero}}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,34 @@
+using Avalonia;
+using Fortrek.App.Services;
+
+namespace Fortrek.App;
+
+internal static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        // a second launch only asks the running instance to show its window
+        if (!SingleInstance.TryAcquire())
+        {
+            SingleInstance.SignalFirstInstance();
+            return 0;
+        }
+        try
+        {
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, lifetime =>
+                lifetime.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+        }
+        finally
+        {
+            SingleInstance.Release();
+        }
+    }
+
+    // also used by the XAML previewer
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .WithInterFont()
+            .LogToTrace();
+}

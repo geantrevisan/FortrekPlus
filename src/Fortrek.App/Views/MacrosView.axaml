@@ -1,0 +1,124 @@
+<UserControl x:Class="Fortrek.App.Views.MacrosView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+        <Style Selector="Border.pad">
+            <Setter Property="BorderBrush" Value="#1E3A31" />
+        </Style>
+        <Style Selector="Border.pad.recording">
+            <Setter Property="BorderBrush" Value="{StaticResource Danger}" />
+        </Style>
+        <Style Selector="TextBlock.padTitle.recording">
+            <Setter Property="Foreground" Value="{StaticResource Danger}" />
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="28,22,28,12" DataContext="{Binding Macros}" RowDefinitions="Auto,*">
+        <StackPanel>
+            <TextBlock Text="Macros" Classes="h1" />
+            <TextBlock Classes="caption" Margin="0,0,0,18"
+                       Text="Grave sequências de teclas e depois atribua a macro a um botão na página Botões. A macro fica gravada no mouse e funciona em qualquer computador." />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" MaxWidth="720" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Library -->
+            <Border Classes="card" Margin="0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                        <Button Classes="accentOutline" Command="{Binding NewCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource Icon.Add}" Width="12" Height="12" Margin="0,0,8,0" Classes="accent" />
+                                <TextBlock Text="Nova macro" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="danger" Command="{Binding DeleteCommand}" ToolTip.Tip="Excluir macro">
+                            <PathIcon Data="{StaticResource Icon.Delete}" Width="14" Height="14" />
+                        </Button>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Nenhuma macro ainda. Clique em “Nova macro”." Classes="caption"
+                               IsVisible="{Binding IsEmpty}" />
+                    <ListBox ItemsSource="{Binding Library}" SelectedItem="{Binding Selected}" Theme="{StaticResource PlainList}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="2,4">
+                                    <PathIcon Data="{StaticResource Icon.Keyboard}" Classes="small accent" Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Editor -->
+            <Border Grid.Column="2" Classes="card" Margin="0" IsEnabled="{Binding HasSelection}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="Auto,*">
+                        <TextBlock Text="Nome" Classes="label" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" MaxLength="30"
+                                 ToolTip.Tip="Até 30 caracteres, sem acentos (o mouse guarda o nome em texto simples)" />
+                    </Grid>
+
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,10" ColumnDefinitions="Auto,*,Auto">
+                        <Button Command="{Binding ToggleRecordCommand}" Click="Record_Click" MinWidth="140"
+                                Classes="primary" Classes.recording="{Binding IsRecording}">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource Icon.Record}" Width="12" Height="12" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding RecordLabel}" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding RecordDelays}">
+                                <TextBlock Text="Gravar tempos reais" />
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Margin="14,0,0,0" IsVisible="{Binding !RecordDelays}">
+                                <TextBlock Text="atraso fixo" Classes="caption" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBox Width="60" Text="{Binding FixedDelay, UpdateSourceTrigger=LostFocus}" HorizontalContentAlignment="Right" />
+                                <TextBlock Text="ms" Classes="caption" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Button Grid.Column="2" Content="Limpar" Command="{Binding ClearCommand}" />
+                    </Grid>
+
+                    <!-- Focus target while recording -->
+                    <Border Name="RecordPad" DockPanel.Dock="Top" Focusable="True" CornerRadius="10" Padding="14,12" Margin="0,0,0,12"
+                            Background="#0F1A17" BorderThickness="1.5" Classes="pad" Classes.recording="{Binding IsRecording}">
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Classes="padTitle" Classes.recording="{Binding IsRecording}"
+                                       Text="{Binding IsRecording, Converter={StaticResource BoolToText}, ConverterParameter=Clique em Gravar e digite a sequência. Clique em Parar gravação ao terminar.|● Gravando… digite a sequência (máx. 70 eventos)}" />
+                            <TextBlock Text="{Binding Summary}" Classes="caption" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="0,10,0,0"
+                               Text="O tempo de cada linha é a espera depois daquele passo. Edite os valores ou remova passos; as mudanças são regravadas no mouse se a macro estiver em algum botão." />
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Steps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2" ColumnDefinitions="28,*,80,30,40">
+                                        <TextBlock Text="{Binding Arrow}" Foreground="{StaticResource Accent}" FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Action}" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="2" Classes="compact" Text="{Binding DelayMs, UpdateSourceTrigger=LostFocus}" HorizontalContentAlignment="Right" />
+                                        <TextBlock Grid.Column="3" Text="ms" Classes="caption" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                        <Button Grid.Column="4" Classes="icon" ToolTip.Tip="Remover passo"
+                                                Command="{Binding $parent[ItemsControl].DataContext.RemoveStepCommand}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Data="{StaticResource Icon.Dismiss}" Width="12" Height="12" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

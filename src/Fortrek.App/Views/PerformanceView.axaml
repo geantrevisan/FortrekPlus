@@ -1,0 +1,149 @@
+<UserControl x:Class="Fortrek.App.Views.PerformanceView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="using:Fortrek.App.Infrastructure">
+    <UserControl.Styles>
+        <Style Selector="Button.stageNum.active">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="#0B0D10" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left">
+            <TextBlock Text="Desempenho" Classes="h1" />
+            <TextBlock Text="Sensibilidade, taxa de atualização e ajustes do sensor. As mudanças são gravadas no mouse automaticamente."
+                       Classes="caption" Margin="0,0,0,18" />
+
+            <StackPanel DataContext="{Binding Editor}" IsEnabled="{Binding $parent[UserControl].DataContext.HasEditor}">
+                <!-- Current DPI -->
+                <Border Classes="card">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="6" CornerRadius="3" Background="{Binding CurrentStage.Brush}" Margin="0,2,16,2" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Classes="caption">
+                                <Run Text="Estágio ativo " /><Run Text="{Binding CurrentStage.Number, Mode=OneWay}" />
+                            </TextBlock>
+                            <TextBlock FontSize="34" FontWeight="SemiBold">
+                                <Run Text="{Binding CurrentStage.Dpi, Mode=OneWay, StringFormat={}{0:N0}}" /><Run Text=" DPI" FontSize="16" Foreground="{StaticResource Subtle}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Polling rate -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Text="Taxa de atualização (Hz)" Classes="h2" />
+                        <ListBox Theme="{StaticResource Segmented}" ItemsSource="{Binding ReportRates}"
+                                 SelectedItem="{Binding ReportRate}" DisplayMemberBinding="{Binding Name}" />
+                        <TextBlock Text="Taxas acima de 1000 Hz consomem mais bateria e CPU." Classes="caption" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Real polling-rate test -->
+                <Border Classes="card" DataContext="{Binding $parent[UserControl].DataContext.PollingMeter}">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Testar taxa real" Classes="h2" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Hint}" Classes="caption" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="18,0" VerticalAlignment="Center">
+                            <TextBlock Text="Atual" Classes="caption" HorizontalAlignment="Right" />
+                            <TextBlock FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Right">
+                                <Run Text="{Binding CurrentHz, Mode=OneWay, StringFormat={}{0:N0}}" /><Run Text=" Hz" FontSize="13" Foreground="{StaticResource Subtle}" />
+                            </TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,18,0" VerticalAlignment="Center">
+                            <TextBlock Text="Pico" Classes="caption" HorizontalAlignment="Right" />
+                            <TextBlock FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource Accent}" HorizontalAlignment="Right">
+                                <Run Text="{Binding PeakHz, Mode=OneWay, StringFormat={}{0:N0}}" /><Run Text=" Hz" FontSize="13" Foreground="{StaticResource Subtle}" />
+                            </TextBlock>
+                        </StackPanel>
+                        <Button Grid.Column="3" VerticalAlignment="Center" MinWidth="110" Classes="primary"
+                                Content="{Binding IsRunning, Converter={StaticResource BoolToText}, ConverterParameter=Iniciar teste|Parar}"
+                                Command="{Binding $parent[UserControl].DataContext.TogglePollingTestCommand}" />
+                    </Grid>
+                </Border>
+
+                <!-- DPI stages -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8" ColumnDefinitions="*,Auto,160,30">
+                            <TextBlock Text="Estágios de DPI" Classes="h2" Margin="0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Quantidade" Classes="caption" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Slider Grid.Column="2" Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Value="{Binding StageCount}" />
+                            <TextBlock Grid.Column="3" Text="{Binding StageCount}" Classes="label" HorizontalAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="Clique no número para ativar o estágio. Clique na cor para trocá-la (é a cor do LED nesse estágio)."
+                                   Classes="caption" Margin="0,0,0,10" />
+                        <ItemsControl ItemsSource="{Binding Stages}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4" IsEnabled="{Binding IsEnabled}" Opacity="{Binding IsEnabled, Converter={StaticResource BoolToOpacity}}"
+                                          ColumnDefinitions="44,40,*,96">
+                                        <Button Classes="stageNum" Classes.active="{Binding IsActive}" Width="32" Height="32" Padding="0" Content="{Binding Number}"
+                                                Command="{Binding $parent[ItemsControl].DataContext.SelectStageCommand}"
+                                                CommandParameter="{Binding}" ToolTip.Tip="Ativar este estágio" HorizontalAlignment="Left" />
+                                        <Button Grid.Column="1" Classes="swatch" Width="26" Height="26" Command="{Binding PickColorCommand}"
+                                                Background="{Binding Brush}" ToolTip.Tip="Cor do estágio" HorizontalAlignment="Left" />
+                                        <Slider Grid.Column="2" Margin="6,0,16,0"
+                                                Minimum="3.912023" Maximum="10.085809" SmallChange="0.02" LargeChange="0.2"
+                                                Value="{Binding Dpi, Converter={StaticResource LogScale}}" />
+                                        <TextBox Grid.Column="3" Text="{Binding Dpi, UpdateSourceTrigger=LostFocus}" infra:InputBehaviors.CommitOnEnter="True"
+                                                 HorizontalContentAlignment="Right" ToolTip.Tip="50 – 24000 (Enter para aplicar)" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Sensor -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Text="Sensor" Classes="h2" />
+                        <Grid Margin="0,0,0,14" ColumnDefinitions="*,200">
+                            <StackPanel>
+                                <TextBlock Text="Distância de elevação (LOD)" Classes="label" />
+                                <TextBlock Text="Altura em que o sensor para de rastrear ao levantar o mouse." Classes="caption" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding LiftOffOptions}" SelectedItem="{Binding LiftOff}" DisplayMemberBinding="{Binding Name}" />
+                        </Grid>
+                        <Grid Margin="0,0,0,14" ColumnDefinitions="*,160,56">
+                            <StackPanel>
+                                <TextBlock Text="Tempo de debounce dos botões" Classes="label" />
+                                <TextBlock Text="Valores baixos podem causar clique duplo." Classes="caption" />
+                            </StackPanel>
+                            <Slider Grid.Column="1" Minimum="1" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Debounce}" />
+                            <TextBlock Grid.Column="2" Classes="label" HorizontalAlignment="Right">
+                                <Run Text="{Binding Debounce, Mode=OneWay}" /><Run Text=" ms" />
+                            </TextBlock>
+                        </Grid>
+                        <TextBlock Text="⚠ Debounce muito baixo: se notar clique duplo, aumente o valor." Foreground="{StaticResource Warn}" FontSize="12"
+                                   IsVisible="{Binding DebounceWarning}" Margin="0,-8,0,12" />
+                        <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding MotionSync}" Margin="0,4">
+                            <StackPanel>
+                                <TextBlock Text="Motion Sync" />
+                                <TextBlock Text="Sincroniza os relatórios do sensor com o polling (mais consistente, +~1 ms de latência)." Classes="caption" />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding AngleSnap}" Margin="0,10,0,4">
+                            <StackPanel>
+                                <TextBlock Text="Correção de ângulo (angle snapping)" />
+                                <TextBlock Text="Endireita linhas horizontais/verticais. Geralmente desligado para jogos." Classes="caption" />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding Ripple}" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Controle de ondulação (ripple control)" />
+                                <TextBlock Text="Suaviza o ruído do sensor em DPI alto, com pequena perda de precisão." Classes="caption" />
+                            </StackPanel>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

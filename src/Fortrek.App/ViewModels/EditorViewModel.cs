@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Fortrek.App.Services;
 using Fortrek.App.Infrastructure;
 using Fortrek.Core.Model;
 using Fortrek.Core.Protocol;
@@ -27,6 +29,10 @@ public sealed class EditorViewModel : ObservableObject
         for (var i = 0; i < MouseSettings.ButtonSlots; i++)
             Buttons.Add(new ButtonSlotViewModel(this, i, i < names.Length ? names[i] : $"Função extra {i - names.Length + 1}"));
         SelectStageCommand = new RelayCommand(p => { if (p is DpiStageViewModel s && s.IsEnabled) SetActiveStage(s.Index); });
+        PickLightColorCommand = new RelayCommand(async () =>
+        {
+            if (await Dialogs.PickColorAsync(LightColor) is { } c) LightColor = c;
+        });
     }
 
     public DpiCodec Codec => _codec;
@@ -40,6 +46,7 @@ public sealed class EditorViewModel : ObservableObject
 
     public ObservableCollection<DpiStageViewModel> Stages { get; } = [];
     public ICommand SelectStageCommand { get; }
+    public ICommand PickLightColorCommand { get; }
 
     private int _stageCount = 6;
     public int StageCount
@@ -132,7 +139,7 @@ public sealed class EditorViewModel : ObservableObject
 
     private Color _lightColor = Colors.Magenta;
     public Color LightColor { get => _lightColor; set { if (Set(ref _lightColor, value)) { OnPropertyChanged(nameof(LightBrush)); Raise(); } } }
-    public SolidColorBrush LightBrush => Freeze(new SolidColorBrush(_lightColor));
+    public IBrush LightBrush => Freeze(new SolidColorBrush(_lightColor));
 
     private bool _lightOffWhileMoving;
     public bool LightOffWhileMoving { get => _lightOffWhileMoving; set { if (Set(ref _lightOffWhileMoving, value)) Raise(); } }
@@ -305,11 +312,7 @@ public sealed class EditorViewModel : ObservableObject
         if (!_loading) Changed?.Invoke(this, explicitStage);
     }
 
-    internal static SolidColorBrush Freeze(SolidColorBrush b)
-    {
-        b.Freeze();
-        return b;
-    }
+    internal static IBrush Freeze(SolidColorBrush b) => b.ToImmutable();
 }
 
 public sealed class DpiStageViewModel : ObservableObject
@@ -322,9 +325,9 @@ public sealed class DpiStageViewModel : ObservableObject
     {
         _owner = owner;
         Index = index;
-        PickColorCommand = new RelayCommand(() =>
+        PickColorCommand = new RelayCommand(async () =>
         {
-            if (ColorPicker.Pick(_color) is { } c) Color = c;
+            if (await Dialogs.PickColorAsync(_color) is { } c) Color = c;
         });
     }
 
@@ -355,7 +358,7 @@ public sealed class DpiStageViewModel : ObservableObject
         }
     }
 
-    public SolidColorBrush Brush => EditorViewModel.Freeze(new SolidColorBrush(_color));
+    public IBrush Brush => EditorViewModel.Freeze(new SolidColorBrush(_color));
 
     internal void LoadFrom(int dpi, RgbColor c)
     {
@@ -429,7 +432,7 @@ public sealed class ButtonSlotViewModel : ObservableObject
             if (!_owner.ValidateButtonChange(this, newAction))
             {
                 // bounce the combo back to the previous value
-                System.Windows.Application.Current.Dispatcher.BeginInvoke(() => OnPropertyChanged());
+                Dispatcher.UIThread.Post(() => OnPropertyChanged());
                 return;
             }
             _selected = value;

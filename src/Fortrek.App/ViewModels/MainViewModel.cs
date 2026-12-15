@@ -1,14 +1,16 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.IO;
-using System.Windows;
 using System.Windows.Input;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Fortrek.App.Infrastructure;
 using Fortrek.App.Services;
 using Fortrek.Core.Model;
+using Fortrek.Core.Protocol;
 using Fortrek.Core.Services;
-using Microsoft.Win32;
 
 namespace Fortrek.App.ViewModels;
 
@@ -45,7 +47,7 @@ public sealed class ProfileViewModel(Profile model) : ObservableObject
     }
 }
 
-public sealed record AppIconViewModel(string Name, System.Windows.Media.ImageSource? Icon)
+public sealed record AppIconViewModel(string Name, Bitmap? Icon)
 {
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
 }
@@ -55,7 +57,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private readonly MouseService _mouse = new();
     private readonly ProfileDocument _doc;
     private readonly DispatcherTimer _applyTimer;
-    private readonly Dispatcher _ui = Application.Current.Dispatcher;
+    private readonly DispatcherTimer _systemTimer;
     private bool _pendingExplicitStage;
     private bool _lowBatteryWarned;
     private bool _applying;
@@ -70,7 +72,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public event EventHandler? TrayStateChanged;
     public event EventHandler<(string Title, string Text, bool Warning)>? Notification;
     /// <summary>On-screen overlay request: title, value, accent color.</summary>
-    public event EventHandler<(string Title, string Value, System.Windows.Media.Color Accent)>? OsdRequested;
+    public event EventHandler<(string Title, string Value, Color Accent)>? OsdRequested;
 
     private void ShowDpiOsd(int stage)
     {
@@ -105,10 +107,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _selected = _active;
         if (_active.Model.Settings is { } s) Editor.Load(s);
 
-        _mouse.StateChanged += (_, _) => _ui.InvokeAsync(OnStateChanged);
-        _mouse.SettingsLoaded += (_, s) => _ui.InvokeAsync(() => OnSettingsLoaded(s));
-        _mouse.BatteryChanged += (_, b) => _ui.InvokeAsync(() => OnBattery(b));
-        _mouse.DpiStageChanged += (_, i) => _ui.InvokeAsync(() =>
+        _systemTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _systemTimer.Tick += (_, _) => { _systemTimer.Stop(); ApplySystemSettings(); };
+
+        _mouse.StateChanged += (_, _) => Dispatcher.UIThread.Post(OnStateChanged);
+        _mouse.SettingsLoaded += (_, s) => Dispatcher.UIThread.Post(() => OnSettingsLoaded(s));
+        _mouse.BatteryChanged += (_, b) => Dispatcher.UIThread.Post(() => OnBattery(b));
+        _mouse.DpiStageChanged += (_, i) => Dispatcher.UIThread.Post(() =>
         {
             Editor.ApplyDeviceStage(i);
             if (_active.Model.Settings is { } cur) cur.CurrentDpiStage = i;
@@ -117,18 +122,18 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         NewProfileCommand = new RelayCommand(() => AddProfile(copyFrom: null));
         DuplicateProfileCommand = new RelayCommand(() => AddProfile(copyFrom: Selected));
-        DeleteProfileCommand = new RelayCommand(DeleteSelected, () => Profiles.Count > 1 && Selected is not null);
+        DeleteProfileCommand = new RelayCommand(async () => await DeleteSelectedAsync(), () => Profiles.Count > 1 && Selected is not null);
         ActivateProfileCommand = new RelayCommand(p => { if (p is ProfileViewModel vm) _ = ActivateAsync(vm, manual: true); });
         SetDefaultCommand = new RelayCommand(() => { if (Selected is not null) { _doc.Options.DefaultProfile = Selected.Name; OnPropertyChanged(nameof(DefaultProfileName)); Save(); } });
-        AddRunningAppCommand = new RelayCommand(() => AddApp(SelectedRunningApp, SelectedRunningApp is null ? null : AppIconCache.FindPath(SelectedRunningApp)), () => !string.IsNullOrEmpty(SelectedRunningApp) && Selected is not null);
-        BrowseAppCommand = new RelayCommand(BrowseApp, () => Selected is not null);
+        AddRunningAppCommand = new RelayCommand(() => AddApp(SelectedRunningApp, SelectedRunningApp is null ? null : PlatformApps.FindExecutablePath(SelectedRunningApp)), () => !string.IsNullOrEmpty(SelectedRunningApp) && Selected is not null);
+        BrowseAppCommand = new RelayCommand(async () => await BrowseAppAsync(), () => Selected is not null);
         RemoveAppCommand = new RelayCommand(p => { if (p is string app && Selected is not null) { Selected.Apps.Remove(app); Selected.SyncApps(); Save(); } });
         RefreshRunningAppsCommand = new RelayCommand(RefreshRunningApps);
-        ExportCommand = new RelayCommand(Export);
+        ExportCommand = new RelayCommand(async () => await ExportAsync());
         ImportCommand = new RelayCommand(async () => await ImportAsync());
         ReloadCommand = new RelayCommand(async () => await ReloadFromMouseAsync(), () => IsConnected);
         FactoryResetCommand = new RelayCommand(async () => await FactoryResetAsync(), () => IsConnected);
-        OpenDataFolderCommand = new RelayCommand(() => { Directory.CreateDirectory(ProfileStore.Folder); Process.Start("explorer.exe", ProfileStore.Folder); });
+        OpenDataFolderCommand = new RelayCommand(OpenDataFolder);
         NavigateCommand = new RelayCommand(p => { if (p is not null && int.TryParse(p.ToString(), out var i)) PageIndex = i; });
         NewProfileAndEditCommand = new RelayCommand(() => { AddProfile(copyFrom: _active); PageIndex = Pages.Profiles; });
         EditActiveProfileCommand = new RelayCommand(() => { Selected = _active; PageIndex = Pages.Profiles; });
@@ -171,20 +176,23 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public IEnumerable<AppIconViewModel> AllAppIcons => Profiles.SelectMany(p => p.AppIcons).Take(6).ToList();
 
     /// <summary>Overview glow color: follows the LED (single color or rainbow); grey when off.</summary>
-    public System.Windows.Media.Brush GlowBrush
+    public IBrush GlowBrush
     {
         get
         {
             if (!HasEditor || !Editor.LightIsOn)
-                return EditorViewModel.Freeze(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x30, 0x3C)));
+                return EditorViewModel.Freeze(new SolidColorBrush(Color.FromRgb(0x2A, 0x30, 0x3C)));
             if (Editor.LightUsesColor) return Editor.LightBrush;
-            var g = new System.Windows.Media.LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0xFF, 0x3D, 0x9A), 0));
-            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0x7C, 0x4D, 0xFF), 0.35));
-            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0x00, 0xB0, 0xFF), 0.65));
-            g.GradientStops.Add(new(System.Windows.Media.Color.FromRgb(0x00, 0xE6, 0x76), 1));
-            g.Freeze();
-            return g;
+            var g = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            };
+            g.GradientStops.Add(new GradientStop(Color.FromRgb(0xFF, 0x3D, 0x9A), 0));
+            g.GradientStops.Add(new GradientStop(Color.FromRgb(0x7C, 0x4D, 0xFF), 0.35));
+            g.GradientStops.Add(new GradientStop(Color.FromRgb(0x00, 0xB0, 0xFF), 0.65));
+            g.GradientStops.Add(new GradientStop(Color.FromRgb(0x00, 0xE6, 0x76), 1));
+            return g.ToImmutable();
         }
     }
 
@@ -208,19 +216,50 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (!HasEditor) return;
         Editor.ReportRate = Choices.ReportRates.First(o => o.Value == rate);
         if (_doc.Options.ShowOsd)
-            OsdRequested?.Invoke(this, ("Taxa de atualização", $"{rate.ToHz():N0} Hz", System.Windows.Media.Color.FromRgb(0x00, 0xC8, 0x96)));
+            OsdRequested?.Invoke(this, ("Taxa de atualização", $"{rate.ToHz():N0} Hz", Color.FromRgb(0x00, 0xC8, 0x96)));
     }
 
-    // ---------- Windows pointer settings ----------
+    // ---------- System pointer settings (Windows / GNOME), applied after the slider settles ----------
     private int _winSpeed, _winScroll, _winDoubleClick;
     private bool _winPrecision;
+    private SystemMouseSettings.Feature _systemDirty;
+
+    public string PointerSettingsText => SystemMouseSettings.Description;
+    public bool CanSetPointerSpeed => SystemMouseSettings.Supports.HasFlag(SystemMouseSettings.Feature.PointerSpeed);
+    public bool CanSetScrollLines => SystemMouseSettings.Supports.HasFlag(SystemMouseSettings.Feature.ScrollLines);
+    public bool CanSetDoubleClick => SystemMouseSettings.Supports.HasFlag(SystemMouseSettings.Feature.DoubleClick);
+    public bool CanSetAcceleration => SystemMouseSettings.Supports.HasFlag(SystemMouseSettings.Feature.Acceleration);
+
+    private void QueueSystem(SystemMouseSettings.Feature f)
+    {
+        _systemDirty |= f;
+        _systemTimer.Stop();
+        _systemTimer.Start();
+    }
+
+    private void ApplySystemSettings()
+    {
+        var dirty = _systemDirty;
+        _systemDirty = SystemMouseSettings.Feature.None;
+        try
+        {
+            if (dirty.HasFlag(SystemMouseSettings.Feature.PointerSpeed)) SystemMouseSettings.PointerSpeed = _winSpeed;
+            if (dirty.HasFlag(SystemMouseSettings.Feature.ScrollLines)) SystemMouseSettings.ScrollLines = _winScroll;
+            if (dirty.HasFlag(SystemMouseSettings.Feature.DoubleClick)) SystemMouseSettings.DoubleClickMs = _winDoubleClick;
+            if (dirty.HasFlag(SystemMouseSettings.Feature.Acceleration)) SystemMouseSettings.EnhancePointerPrecision = _winPrecision;
+        }
+        catch (Exception e)
+        {
+            StatusMessage = "Não foi possível alterar o ajuste do sistema: " + e.Message;
+        }
+    }
 
     public void ReadWindowsSettings()
     {
-        _winSpeed = WindowsMouseSettings.PointerSpeed;
-        _winScroll = WindowsMouseSettings.ScrollLines;
-        _winDoubleClick = WindowsMouseSettings.DoubleClickMs;
-        _winPrecision = WindowsMouseSettings.EnhancePointerPrecision;
+        _winSpeed = SystemMouseSettings.PointerSpeed;
+        _winScroll = SystemMouseSettings.ScrollLines;
+        _winDoubleClick = SystemMouseSettings.DoubleClickMs;
+        _winPrecision = SystemMouseSettings.EnhancePointerPrecision;
         OnPropertyChanged(nameof(WinPointerSpeed));
         OnPropertyChanged(nameof(WinScrollLines));
         OnPropertyChanged(nameof(WinDoubleClickMs));
@@ -232,19 +271,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public int WinPointerSpeed
     {
         get => _winSpeed;
-        set { if (Set(ref _winSpeed, Math.Clamp(value, 1, 20))) WindowsMouseSettings.PointerSpeed = _winSpeed; }
+        set { if (Set(ref _winSpeed, Math.Clamp(value, 1, 20))) QueueSystem(SystemMouseSettings.Feature.PointerSpeed); }
     }
 
     public int WinScrollLines
     {
         get => _winScroll;
-        set { if (Set(ref _winScroll, Math.Clamp(value, 1, 20))) WindowsMouseSettings.ScrollLines = _winScroll; }
+        set { if (Set(ref _winScroll, Math.Clamp(value, 1, 20))) QueueSystem(SystemMouseSettings.Feature.ScrollLines); }
     }
 
     public int WinDoubleClickMs
     {
         get => _winDoubleClick;
-        set { if (Set(ref _winDoubleClick, Math.Clamp(value / 10 * 10, 200, 900))) WindowsMouseSettings.DoubleClickMs = _winDoubleClick; }
+        set { if (Set(ref _winDoubleClick, Math.Clamp(value / 10 * 10, 200, 900))) QueueSystem(SystemMouseSettings.Feature.DoubleClick); }
     }
 
     public bool WinEnhancePrecision
@@ -253,7 +292,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         set
         {
             if (!Set(ref _winPrecision, value)) return;
-            WindowsMouseSettings.EnhancePointerPrecision = value;
+            QueueSystem(SystemMouseSettings.Feature.Acceleration);
             OnPropertyChanged(nameof(Tips));
             OnPropertyChanged(nameof(FirstTip));
         }
@@ -280,8 +319,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 if (Editor.AngleSnap)
                     t.Add("A correção de ângulo endireita o movimento e atrapalha a mira; desligue para jogos.");
             }
-            if (_winPrecision)
-                t.Add("A opção do Windows 'Aumentar precisão do ponteiro' acelera o mouse; desligue para mira consistente.");
+            if (_winPrecision && CanSetAcceleration)
+                t.Add(OperatingSystem.IsWindows()
+                    ? "A opção do Windows 'Aumentar precisão do ponteiro' acelera o mouse; desligue para mira consistente."
+                    : "A aceleração do ponteiro do sistema muda a distância conforme a velocidade; desligue para mira consistente.");
             t.Add("Para jogos (FPS): 1.000 Hz, DPI entre 800 e 1.600 e iluminação desligada para maior desempenho e bateria.");
             return t;
         }
@@ -296,12 +337,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void TogglePollingTest()
     {
         if (PollingMeter.IsRunning) { PollingMeter.Stop(); return; }
-        // Application.MainWindow may be the OSD (created first, no handle) — use the real configurator window
-        var win = Application.Current.Windows.OfType<Fortrek.App.MainWindow>().FirstOrDefault(w => w.IsVisible)
-                  ?? Application.Current.Windows.OfType<Fortrek.App.MainWindow>().FirstOrDefault();
-        var hwnd = win is null ? IntPtr.Zero : new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle();
-        if (hwnd == IntPtr.Zero) return;
-        PollingMeter.Start(hwnd);
+        PollingMeter.Start(Dialogs.Owner());
     }
 
     public void Start()
@@ -319,7 +355,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         ConnectionState.Connected => _mouse.DeviceName ?? "Conectado",
         ConnectionState.ReceiverOnly => _battery is null ? "Receptor conectado — mova o mouse" : "Mouse em repouso",
-        _ => "Procurando mouse…",
+        _ => CompxDevice.LastOpenError is null ? "Procurando mouse…" : "Sem acesso ao receptor",
     };
 
     public string FirmwareText => _mouse.FirmwareVersion is { } v ? $"Firmware {v}" : "";
@@ -367,7 +403,17 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public IEnumerable<string> ProfileNames => Profiles.Select(p => p.Name);
 
     // ---------- App options ----------
-    public bool StartWithWindows
+    public string AboutText =>
+        $"Fortrek Plus {typeof(MainViewModel).Assembly.GetName().Version?.ToString(2)} — configurador independente para mouses Fortrek (Compx 3554:F5D5 / F511), " +
+        $"em .NET 10 e Avalonia, para Windows, Linux e macOS. Não é afiliado à fabricante.";
+
+    public string BrowseAppLabel => OperatingSystem.IsWindows() ? "Procurar .exe…" : OperatingSystem.IsMacOS() ? "Procurar app…" : "Procurar…";
+
+    /// <summary>Shown when the foreground program cannot be detected on this desktop (e.g. a native Wayland session).</summary>
+    public string? AutoSwitchNote => PlatformApps.CanDetectForeground ? null
+        : "Esta sessão não informa o programa ativo (Wayland sem XWayland). A troca automática funciona com jogos e apps X11/XWayland; nos demais, troque pelo menu da bandeja.";
+
+    public bool StartWithSystem
     {
         get => StartupRegistration.IsEnabled;
         set
@@ -402,7 +448,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(HasBattery));
         OnPropertyChanged(nameof(ConnectionDetail));
         RaiseSummaries();
-        CommandManager.InvalidateRequerySuggested();
+        if (_mouse.State == ConnectionState.Disconnected && CompxDevice.LastOpenError is { } err) StatusMessage = err;
+        RelayCommand.InvalidateAll();
         TrayStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -554,7 +601,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         TrayStateChanged?.Invoke(this, EventArgs.Empty);
         StatusMessage = manual ? $"Perfil \"{profile.Name}\" ativado." : $"Perfil \"{profile.Name}\" ativado automaticamente.";
         if (_doc.Options.ShowOsd)
-            OsdRequested?.Invoke(this, ("Perfil", profile.Name, System.Windows.Media.Color.FromRgb(0x00, 0xC8, 0x96)));
+            OsdRequested?.Invoke(this, ("Perfil", profile.Name, Color.FromRgb(0x00, 0xC8, 0x96)));
         await PushAsync(_active.Model.Settings, explicitStage: true, quietIfNoChange: true);
     }
 
@@ -586,10 +633,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Save();
     }
 
-    private void DeleteSelected()
+    private async Task DeleteSelectedAsync()
     {
         if (Selected is not { } p || Profiles.Count <= 1) return;
-        if (MessageBox.Show($"Excluir o perfil \"{p.Name}\"?", "Fortrek Plus", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (!await Dialogs.ConfirmAsync($"Excluir o perfil \"{p.Name}\"?") || !Profiles.Contains(p))
             return;
         var idx = Profiles.IndexOf(p);
         Profiles.Remove(p);
@@ -618,20 +665,33 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Save();
     }
 
-    private void BrowseApp()
+    private async Task BrowseAppAsync()
     {
-        var dlg = new OpenFileDialog { Filter = "Programas (*.exe)|*.exe", Title = "Escolher programa" };
-        if (dlg.ShowDialog() == true) AddApp(Path.GetFileName(dlg.FileName), dlg.FileName);
+        var path = OperatingSystem.IsWindows()
+            ? await Dialogs.OpenFileAsync("Escolher programa", "Programas", "*.exe")
+            : OperatingSystem.IsMacOS()
+                ? await Dialogs.OpenFileAsync("Escolher programa", "Aplicativos", "*.app")
+                : await Dialogs.OpenFileAsync("Escolher programa", "Todos os arquivos", "*");
+        if (path is not null) AddApp(PlatformApps.NameFromPath(path), path);
+    }
+
+    private void OpenDataFolder()
+    {
+        Directory.CreateDirectory(ProfileStore.Folder);
+        var opener = OperatingSystem.IsWindows() ? "explorer.exe" : OperatingSystem.IsMacOS() ? "open" : "xdg-open";
+        try
+        {
+            Process.Start(new ProcessStartInfo(opener) { ArgumentList = { ProfileStore.Folder }, UseShellExecute = false });
+        }
+        catch (Exception)
+        {
+            StatusMessage = "Pasta de dados: " + ProfileStore.Folder;
+        }
     }
 
     private void RefreshRunningApps()
     {
-        var names = Process.GetProcesses()
-            .Where(p => { try { return p.MainWindowHandle != IntPtr.Zero && p.Id != Environment.ProcessId; } catch { return false; } })
-            .Select(p => p.ProcessName + ".exe")
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var names = PlatformApps.WindowedProcessNames();
         RunningApps.Clear();
         foreach (var n in names) RunningApps.Add(n);
     }
@@ -655,20 +715,17 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     // ---------- Backup ----------
-    private void Export()
+    private async Task ExportAsync()
     {
-        var dlg = new SaveFileDialog
-        {
-            Filter = "Backup Fortrek Plus (*.json)|*.json",
-            FileName = $"fortrek-backup-{DateTime.Now:yyyyMMdd-HHmm}.json",
-        };
-        if (dlg.ShowDialog() != true) return;
+        var file = await Dialogs.SaveFileAsync("Exportar backup", $"fortrek-backup-{DateTime.Now:yyyyMMdd-HHmm}.json",
+            "Backup Fortrek Plus", "*.json");
+        if (file is null) return;
         if (_applyTimer.IsEnabled) { _applyTimer.Stop(); _active.Model.Settings = Editor.ToSettings(); }
         Save();
         try
         {
-            ProfileStore.Export(_doc, dlg.FileName);
-            StatusMessage = "Backup exportado: " + Path.GetFileName(dlg.FileName);
+            ProfileStore.Export(_doc, file);
+            StatusMessage = "Backup exportado: " + Path.GetFileName(file);
         }
         catch (Exception e)
         {
@@ -678,20 +735,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private async Task ImportAsync()
     {
-        var dlg = new OpenFileDialog { Filter = "Backup Fortrek Plus (*.json)|*.json" };
-        if (dlg.ShowDialog() != true) return;
+        var file = await Dialogs.OpenFileAsync("Importar backup", "Backup Fortrek Plus", "*.json");
+        if (file is null) return;
         ProfileDocument imported;
         try
         {
-            imported = ProfileStore.Import(dlg.FileName);
+            imported = ProfileStore.Import(file);
         }
         catch (Exception e)
         {
             StatusMessage = "Arquivo inválido: " + e.Message;
             return;
         }
-        if (MessageBox.Show($"Importar {imported.Profiles.Count} perfil(is)? Os perfis atuais serão substituídos.",
-                "Fortrek Plus", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (!await Dialogs.ConfirmAsync($"Importar {imported.Profiles.Count} perfil(is)? Os perfis atuais serão substituídos."))
             return;
 
         _doc.Profiles.Clear();
@@ -734,8 +790,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private async Task FactoryResetAsync()
     {
-        if (MessageBox.Show("Restaurar as configurações de fábrica do mouse? O perfil ativo também será redefinido.",
-                "Fortrek Plus", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        if (!await Dialogs.ConfirmAsync("Restaurar as configurações de fábrica do mouse? O perfil ativo também será redefinido.", warning: true))
             return;
         try
         {
@@ -760,5 +815,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
-    public ValueTask DisposeAsync() => _mouse.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        _systemTimer.Stop();
+        ApplySystemSettings();
+        PollingMeter.Dispose();
+        return _mouse.DisposeAsync();
+    }
 }

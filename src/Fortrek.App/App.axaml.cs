@@ -1,6 +1,9 @@
-﻿using System.IO;
-using System.Windows;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Fortrek.App.Services;
 using Fortrek.App.ViewModels;
 
@@ -8,36 +11,35 @@ namespace Fortrek.App;
 
 public partial class App : Application
 {
-    private const string InstanceName = "FortrekPlus.SingleInstance";
-    private Mutex? _mutex;
-    private EventWaitHandle? _showSignal;
+    private IClassicDesktopStyleApplicationLifetime? _lifetime;
     private MainViewModel? _vm;
     private TrayService? _tray;
     private ForegroundWatcher? _watcher;
     private MainWindow? _window;
     private Views.OsdWindow? _osd;
+    private readonly Notifier _notifier = new();
     private bool _exiting;
 
-    protected override void OnStartup(StartupEventArgs e)
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
     {
-        base.OnStartup(e);
+        base.OnFrameworkInitializationCompleted();
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) return;
+        _lifetime = lifetime;
+        var args = lifetime.Args ?? [];
 
-        _mutex = new Mutex(true, InstanceName, out var first);
-        if (!first)
+        Dispatcher.UIThread.UnhandledException += (_, ex) =>
         {
-            // another instance is running: ask it to show its window
-            try { EventWaitHandle.OpenExisting(InstanceName + ".Show").Set(); } catch { /* ignore */ }
-            Shutdown();
-            return;
-        }
-        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Show");
-        ThreadPool.RegisterWaitForSingleObject(_showSignal, (_, _) => Dispatcher.InvokeAsync(ShowMainWindow), null, -1, false);
-
-        DispatcherUnhandledException += (_, ex) =>
-        {
-            MessageBox.Show(ex.Exception.Message, "Fortrek Plus — erro", MessageBoxButton.OK, MessageBoxImage.Error);
             ex.Handled = true;
+            _notifier.Show("Fortrek Plus — erro", ex.Exception.Message, true);
         };
+
+        Dialogs.Owner = () => _window;
+        SingleInstance.Listen(ShowMainWindow);
+        // macOS: clicking the Dock icon while only the menu-bar item is left reopens the window
+        if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+            activatable.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) ShowMainWindow(); };
 
         _vm = new MainViewModel();
         _tray = new TrayService();
@@ -45,14 +47,14 @@ public partial class App : Application
         _tray.ExitRequested += async (_, _) => await ExitAsync();
         _tray.ProfileRequested += async (_, name) => await _vm.ActivateByNameAsync(name);
         _vm.TrayStateChanged += (_, _) => UpdateTray();
-        _vm.Notification += (_, n) => _tray.Notify(n.Title, n.Text, n.Warning);
+        _vm.Notification += (_, n) => _notifier.Show(n.Title, n.Text, n.Warning);
         _osd = new Views.OsdWindow();
         _vm.OsdRequested += (_, o) => _osd.Flash(o.Title, o.Value, o.Accent);
         _tray.DpiItems = () => !_vm.HasEditor ? [] :
             _vm.Editor.Stages.Where(s => s.IsEnabled)
                 .Select(s => ($"Estágio {s.Number}: {s.Dpi:N0} DPI", s.IsActive, (Action)(() => _vm.SelectDpiStage(s.Index))));
         _tray.RateItems = () => !_vm.HasEditor ? [] :
-            ViewModels.Choices.ReportRates
+            Choices.ReportRates
                 .Select(r => ($"{r.Name} Hz", r == _vm.Editor.ReportRate, (Action)(() => _vm.SetReportRate(r.Value))));
         UpdateTray();
 
@@ -62,15 +64,15 @@ public partial class App : Application
 
         _vm.Start();
 
-        var snap = Array.IndexOf(e.Args, "--snapshot");
-        if (snap >= 0 && snap + 1 < e.Args.Length)
+        var snap = Array.IndexOf(args, "--snapshot");
+        if (snap >= 0 && snap + 1 < args.Length)
         {
             ShowMainWindow();
-            _ = SnapshotAsync(e.Args[snap + 1]);
+            _ = SnapshotAsync(args[snap + 1]);
             return;
         }
 
-        var startHidden = e.Args.Contains("--tray") || _vm.Options.StartMinimized;
+        var startHidden = args.Contains("--tray") || _vm.Options.StartMinimized;
         if (!startHidden) ShowMainWindow();
     }
 
@@ -79,19 +81,23 @@ public partial class App : Application
     {
         Directory.CreateDirectory(folder);
         await Task.Delay(9000); // let the mouse connect
-        for (var i = 0; i < _window!.Nav.Items.Count; i++)
+        for (var i = 0; i < MainWindow.PageCount; i++)
         {
-            _window.Nav.SelectedIndex = i;
-            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            await Task.Delay(300);
-            var content = (System.Windows.FrameworkElement)_window.Content;
-            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96,
-                System.Windows.Media.PixelFormats.Pbgra32);
+            _vm!.PageIndex = i;
+            await Task.Delay(400);
+            var content = _window!.PageHost;
+            var size = new PixelSize((int)content.Bounds.Width, (int)content.Bounds.Height);
+            using var bmp = new RenderTargetBitmap(size);
             bmp.Render(content);
-            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
-            using var fs = File.Create(Path.Combine(folder, $"page{i}.png"));
-            enc.Save(fs);
+            bmp.Save(Path.Combine(folder, $"page{i}.png"), PngBitmapEncoderOptions.Default);
+        }
+        _vm!.PageIndex = 0;
+        await Task.Delay(400);
+        var whole = new PixelSize((int)_window!.Bounds.Width, (int)_window.Bounds.Height);
+        using (var shot = new RenderTargetBitmap(whole))
+        {
+            shot.Render(_window);
+            shot.Save(Path.Combine(folder, "window.png"), PngBitmapEncoderOptions.Default);
         }
         await ExitAsync();
     }
@@ -108,21 +114,21 @@ public partial class App : Application
 
     private void ShowMainWindow()
     {
+        if (_exiting) return;
         if (_window is null)
         {
             _window = new MainWindow { DataContext = _vm };
             _window.Closing += async (_, args) =>
             {
                 if (_exiting) return;
+                args.Cancel = true;
                 if (_vm!.Options.CloseToTray)
                 {
-                    args.Cancel = true;
                     _window.Hide();
                     await _vm.FlushAsync();
                 }
                 else
                 {
-                    args.Cancel = true;
                     await ExitAsync();
                 }
             };
@@ -143,19 +149,8 @@ public partial class App : Application
         }
         _watcher?.Dispose();
         _tray?.Dispose();
+        _osd?.Close();
         _window?.Close();
-        Shutdown();
-    }
-
-    protected override void OnExit(ExitEventArgs e)
-    {
-        _tray?.Dispose();
-        _showSignal?.Dispose();
-        if (_mutex is not null)
-        {
-            try { _mutex.ReleaseMutex(); } catch { /* not owner */ }
-            _mutex.Dispose();
-        }
-        base.OnExit(e);
+        _lifetime?.Shutdown();
     }
 }

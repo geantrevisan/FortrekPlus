@@ -1,0 +1,63 @@
+<UserControl x:Class="Fortrek.App.Views.ButtonsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <DataTemplate x:Key="SlotRow">
+            <Grid Margin="0,5" ColumnDefinitions="*,280" RowDefinitions="Auto,Auto">
+                <TextBlock Text="{Binding Name}" Classes="label" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberBinding="{Binding Name}"
+                          MaxDropDownHeight="420" />
+
+                <!-- keyboard shortcut capture -->
+                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" IsVisible="{Binding IsShortcut}"
+                         Text="{Binding ComboText, Mode=OneWay}" IsReadOnly="True" Cursor="Hand" Classes="capture"
+                         ToolTip.Tip="Clique e pressione até 3 teclas juntas (ex.: Ctrl+Shift+Esc)" />
+
+                <!-- macro choice -->
+                <Grid Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" IsVisible="{Binding IsMacro}" ColumnDefinitions="*,Auto,56">
+                    <ComboBox ItemsSource="{Binding MacroLibrary}" SelectedItem="{Binding Macro}" DisplayMemberBinding="{Binding Name}"
+                              ToolTip.Tip="Macros criadas na página Macros" />
+                    <TextBlock Grid.Column="1" Text="repetir" Classes="caption" VerticalAlignment="Center" Margin="10,0,6,0" />
+                    <TextBox Grid.Column="2" Text="{Binding Repeat, UpdateSourceTrigger=LostFocus}" HorizontalContentAlignment="Right"
+                             ToolTip.Tip="Quantas vezes a macro roda a cada clique (1 – 250)" />
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,12" MaxWidth="860" HorizontalAlignment="Left" IsEnabled="{Binding HasEditor}">
+            <TextBlock Text="Botões" Classes="h1" />
+            <TextBlock Text="Escolha a função de cada botão: cliques, DPI, rolagem, mídia, atalhos de teclado ou macros. O clique esquerdo precisa continuar em algum botão."
+                       Classes="caption" Margin="0,0,0,18" />
+
+            <StackPanel DataContext="{Binding Editor}">
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Text="Botões físicos" Classes="h2" />
+                        <ItemsControl ItemsSource="{Binding MainButtons}" ItemTemplate="{StaticResource SlotRow}" />
+                    </StackPanel>
+                </Border>
+
+                <CheckBox Name="ShowExtra" Theme="{StaticResource Switch}" Margin="2,0,0,12" HorizontalAlignment="Left">
+                    <TextBlock Text="Mostrar funções extras (combinações internas do firmware)" />
+                </CheckBox>
+                <Border Classes="card" IsVisible="{Binding #ShowExtra.IsChecked}">
+                    <StackPanel>
+                        <TextBlock Text="Funções extras" Classes="h2" />
+                        <TextBlock Classes="caption" Margin="0,0,0,10"
+                                   Text="Posições adicionais da tabela de botões do firmware. Algumas são acionadas por botões sob o mouse (ex.: troca de taxa). Altere só se souber o que fazem." />
+                        <ItemsControl ItemsSource="{Binding ExtraButtons}" ItemTemplate="{StaticResource SlotRow}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Text="Como funciona" Classes="h2" />
+                        <TextBlock Classes="caption"
+                                   Text="Atalhos e macros ficam gravados no próprio mouse e funcionam em qualquer computador, mesmo sem o Fortrek Plus aberto. Um atalho aceita até 3 teclas; uma macro aceita até 70 eventos." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
