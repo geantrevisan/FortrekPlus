@@ -37,17 +37,20 @@ Configurador alternativo, de código aberto, para o mouse sem fio **Fortrek** (v
 
 ## Download
 
-Versão atual: **[1.1.1](https://github.com/geantrevisan/FortrekPlus/releases/tag/v1.1.1)**. As próximas aparecem sempre em **[Releases › Latest](https://github.com/geantrevisan/FortrekPlus/releases/latest)**, e o app instalado avisa sozinho.
+Versão atual: **[1.1.2](https://github.com/geantrevisan/FortrekPlus/releases/tag/v1.1.2)**. As próximas aparecem sempre em **[Releases › Latest](https://github.com/geantrevisan/FortrekPlus/releases/latest)**, e o app instalado avisa sozinho.
 
 | Sistema | Download | Como usar |
 |---------|----------|-----------|
-| Windows 10/11 (x64) | [FortrekPlus-1.1.1-win-x64.exe](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-win-x64.exe) | Executável único: coloque numa pasta sua (ex.: `%LOCALAPPDATA%\Programs\FortrekPlus`) e abra. Se o SmartScreen avisar, clique em *Mais informações* > *Executar assim mesmo*. |
-| Linux (x64) | [FortrekPlus-1.1.1-linux-x64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-linux-x64.tar.gz) | Extraia e rode `./FortrekPlus/install.sh` (instala o atalho e a regra udev). |
-| Linux (ARM64) | [FortrekPlus-1.1.1-linux-arm64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-linux-arm64.tar.gz) | Igual ao x64. |
-| macOS (Apple Silicon) | [FortrekPlus-1.1.1-macos-arm64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-macos-arm64.zip) | Extraia e arraste o `Fortrek Plus.app` para *Aplicativos*; na primeira vez, clique direito > *Abrir*. |
-| macOS (Intel) | [FortrekPlus-1.1.1-macos-x64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-macos-x64.zip) | Igual ao Apple Silicon. |
+| **Windows 10/11 — instalador** (recomendado) | [FortrekPlus-Setup-1.1.2.exe](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.2/FortrekPlus-Setup-1.1.2.exe) | Abra e siga o assistente: instala sem administrador, com atalho no Menu Iniciar e opção de iniciar com o Windows. Desinstale por *Aplicativos instalados*. |
+| Windows 10/11 — portátil | [FortrekPlus-1.1.2-win-x64.exe](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.2/FortrekPlus-1.1.2-win-x64.exe) | Executável único: coloque numa pasta sua e abra, sem instalar. |
+| Linux (x64) | [FortrekPlus-1.1.2-linux-x64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.2/FortrekPlus-1.1.2-linux-x64.tar.gz) | Extraia e rode `./FortrekPlus/install.sh` (instala o atalho e a regra udev). |
+| Linux (ARM64) | [FortrekPlus-1.1.2-linux-arm64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.2/FortrekPlus-1.1.2-linux-arm64.tar.gz) | Igual ao x64. |
+| macOS (Apple Silicon) | [FortrekPlus-1.1.2-macos-arm64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.2/FortrekPlus-1.1.2-macos-arm64.zip) | Extraia e arraste o `Fortrek Plus.app` para *Aplicativos*; na primeira vez, clique direito > *Abrir*. |
+| macOS (Intel) | [FortrekPlus-1.1.2-macos-x64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.2/FortrekPlus-1.1.2-macos-x64.zip) | Igual ao Apple Silicon. |
 
-Os checksums SHA-256 estão em [SHA256SUMS.txt](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/SHA256SUMS.txt).
+No Windows, se o SmartScreen avisar (o app não tem assinatura digital paga), clique em *Mais informações* > *Executar assim mesmo*.
+
+Os checksums SHA-256 estão em [SHA256SUMS.txt](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.2/SHA256SUMS.txt).
 
 ### Atualização automática
 
@@ -63,6 +66,8 @@ cd FortrekPlus
 ```
 
 ### Windows 10/11
+
+Para gerar o instalador localmente, instale o [Inno Setup 6](https://jrsoftware.org/isinfo.php), publique com `dotnet publish src/Fortrek.App -c Release -r win-x64 -o publish\win-x64` e rode `iscc /DAppVersion=1.2.0 installer\FortrekPlus.iss`. Para instalar direto do código:
 
 ```powershell
 .\scripts\install.ps1            # instala em %LOCALAPPDATA%\Programs\FortrekPlus
@@ -111,7 +116,7 @@ As imagens de `docs/images` são geradas pelo próprio app com um mouse de exemp
 1. Atualize a `<Version>` em `src/Fortrek.App/Fortrek.App.csproj` e escreva as novidades em `CHANGELOG.md` (seção `## x.y.z`).
 2. Crie e envie a tag: `git tag v1.2.0 && git push origin v1.2.0`.
 
-O workflow `.github/workflows/release.yml` compila para Windows, Linux (x64 e arm64) e macOS (Apple Silicon e Intel), gera o `SHA256SUMS.txt` e publica a release com as notas do CHANGELOG. Os apps já instalados encontram a versão nova sozinhos.
+O workflow `.github/workflows/release.yml` compila para Windows (instalador e portátil), Linux (x64 e arm64) e macOS (Apple Silicon e Intel), gera o `SHA256SUMS.txt` e publica a release com as notas do CHANGELOG. Os apps já instalados encontram a versão nova sozinhos.
 
 | Pasta | Conteúdo |
 |-------|----------|

@@ -48,6 +48,17 @@ jobs:
         shell: bash
         run: scripts/package-release.sh "${{ steps.ver.outputs.version }}" "${{ matrix.rid }}"
 
+      # Instalador do Windows (FortrekPlus-Setup-x.y.z.exe); as cópias instaladas se atualizam por ele.
+      - name: Instalador (Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp "/DAppVersion=${{ steps.ver.outputs.version }}" "/DSourceDir=..\publish\${{ matrix.rid }}" installer\FortrekPlus.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.rid }}

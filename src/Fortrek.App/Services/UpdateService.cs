@@ -21,6 +21,9 @@ public sealed class UpdateInfo(Version version, string tag, string notes, string
     public string? AssetUrl { get; set; }
     public long AssetSize { get; set; }
 
+    /// <summary>The file is the Windows setup program (this copy was installed with it).</summary>
+    public bool IsInstaller { get; set; }
+
     /// <summary>SHA256SUMS.txt published with the release, if any.</summary>
     public string? ChecksumsUrl { get; set; }
 
@@ -29,7 +32,9 @@ public sealed class UpdateInfo(Version version, string tag, string notes, string
 
 /// <summary>
 /// Checks the GitHub releases of Fortrek Plus and replaces this copy in place:
-///  - Windows: FortrekPlus-x.y.z-win-x64.exe replaces the running FortrekPlus.exe (a running exe can be renamed);
+///  - Windows, installed with the setup program: FortrekPlus-Setup-x.y.z.exe runs silently (it closes the app,
+///    keeps the folder and install mode, and reopens it);
+///  - Windows, portable copy: FortrekPlus-x.y.z-win-x64.exe replaces the running FortrekPlus.exe (a running exe can be renamed);
 ///  - Linux: FortrekPlus-x.y.z-linux-{x64|arm64}.tar.gz, its FortrekPlus binary replaces the running one;
 ///  - macOS: FortrekPlus-x.y.z-macos-{arm64|x64}.zip, its "Fortrek Plus.app" replaces the running bundle.
 /// The new version is staged beside this copy and finishes the swap after this process exits (see <see cref="HandleCommandLine"/>).
@@ -88,11 +93,16 @@ public static class UpdateService
         }
     }
 
+    /// <summary>True when this copy was installed with the setup program (Inno Setup leaves its uninstaller beside the exe).</summary>
+    public static bool IsInstalledCopy =>
+        OperatingSystem.IsWindows() && ExecutablePath is { } exe && File.Exists(Path.Combine(Path.GetDirectoryName(exe)!, "unins000.exe"));
+
     /// <summary>True when this copy can replace its own files (otherwise updates go through the release page).</summary>
     public static bool CanSelfUpdate
     {
         get
         {
+            if (IsInstalledCopy) return true; // the setup asks for administrator rights by itself when needed
             if (OperatingSystem.IsMacOS())
                 return MacBundlePath is { } bundle && CanWrite(Path.GetDirectoryName(bundle)!) && CanWrite(Path.Combine(bundle, "Contents", "MacOS"));
             return ExecutablePath is { } exe && CanWrite(Path.GetDirectoryName(exe)!);
@@ -104,7 +114,8 @@ public static class UpdateService
     {
         if (!CanSelfUpdate) return null;
         var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-        if (OperatingSystem.IsWindows()) return $@"^FortrekPlus-[\d.]+-win-{arch}\.exe$";
+        if (OperatingSystem.IsWindows())
+            return IsInstalledCopy ? @"^FortrekPlus-Setup-[\d.]+\.exe$" : $@"^FortrekPlus-[\d.]+-win-{arch}\.exe$";
         if (OperatingSystem.IsLinux()) return $@"^FortrekPlus-[\d.]+-linux-{arch}\.tar\.gz$";
         if (OperatingSystem.IsMacOS()) return $@"^FortrekPlus-[\d.]+-macos-{arch}\.zip$";
         return null;
@@ -135,6 +146,7 @@ public static class UpdateService
             root.TryGetProperty("html_url", out var page) ? page.GetString() ?? ReleasesPage : ReleasesPage);
 
         var pattern = AssetPattern();
+        var installed = IsInstalledCopy;
         if (root.TryGetProperty("assets", out var assets))
         {
             foreach (var a in assets.EnumerateArray())
@@ -149,6 +161,7 @@ public static class UpdateService
                     info.AssetName = name;
                     info.AssetUrl = url;
                     info.AssetSize = a.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
+                    info.IsInstaller = installed;
                 }
             }
         }
@@ -236,8 +249,18 @@ public static class UpdateService
     /// and starts it again. This copy's file is never touched while it runs, because a single-file app keeps
     /// reading its own executable after it has started.
     /// </summary>
-    public static void Install(string downloadedFile)
+    public static void Install(UpdateInfo info, string downloadedFile)
     {
+        if (info.IsInstaller)
+        {
+            // Inno Setup reuses the previous folder and install mode (per user or all users); /SILENT shows only
+            // a progress window, and the setup reopens Fortrek Plus when it finishes.
+            Process.Start(new ProcessStartInfo(downloadedFile, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS")
+            {
+                UseShellExecute = true,
+            })?.Dispose();
+            return;
+        }
         if (OperatingSystem.IsMacOS()) StageMac(downloadedFile);
         else StageExecutable(downloadedFile);
     }
