@@ -37,17 +37,17 @@ Configurador alternativo, de código aberto, para o mouse sem fio **Fortrek** (v
 
 ## Download
 
-Versão atual: **[1.1.0](https://github.com/geantrevisan/FortrekPlus/releases/tag/v1.1.0)**. As próximas aparecem sempre em **[Releases › Latest](https://github.com/geantrevisan/FortrekPlus/releases/latest)**, e o app instalado avisa sozinho.
+Versão atual: **[1.1.1](https://github.com/geantrevisan/FortrekPlus/releases/tag/v1.1.1)**. As próximas aparecem sempre em **[Releases › Latest](https://github.com/geantrevisan/FortrekPlus/releases/latest)**, e o app instalado avisa sozinho.
 
 | Sistema | Download | Como usar |
 |---------|----------|-----------|
-| Windows 10/11 (x64) | [FortrekPlus-1.1.0-win-x64.exe](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-win-x64.exe) | Executável único: coloque numa pasta sua (ex.: `%LOCALAPPDATA%\Programs\FortrekPlus`) e abra. Se o SmartScreen avisar, clique em *Mais informações* > *Executar assim mesmo*. |
-| Linux (x64) | [FortrekPlus-1.1.0-linux-x64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-linux-x64.tar.gz) | Extraia e rode `./FortrekPlus/install.sh` (instala o atalho e a regra udev). |
-| Linux (ARM64) | [FortrekPlus-1.1.0-linux-arm64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-linux-arm64.tar.gz) | Igual ao x64. |
-| macOS (Apple Silicon) | [FortrekPlus-1.1.0-macos-arm64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-macos-arm64.zip) | Extraia e arraste o `Fortrek Plus.app` para *Aplicativos*; na primeira vez, clique direito > *Abrir*. |
-| macOS (Intel) | [FortrekPlus-1.1.0-macos-x64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/FortrekPlus-1.1.0-macos-x64.zip) | Igual ao Apple Silicon. |
+| Windows 10/11 (x64) | [FortrekPlus-1.1.1-win-x64.exe](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-win-x64.exe) | Executável único: coloque numa pasta sua (ex.: `%LOCALAPPDATA%\Programs\FortrekPlus`) e abra. Se o SmartScreen avisar, clique em *Mais informações* > *Executar assim mesmo*. |
+| Linux (x64) | [FortrekPlus-1.1.1-linux-x64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-linux-x64.tar.gz) | Extraia e rode `./FortrekPlus/install.sh` (instala o atalho e a regra udev). |
+| Linux (ARM64) | [FortrekPlus-1.1.1-linux-arm64.tar.gz](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-linux-arm64.tar.gz) | Igual ao x64. |
+| macOS (Apple Silicon) | [FortrekPlus-1.1.1-macos-arm64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-macos-arm64.zip) | Extraia e arraste o `Fortrek Plus.app` para *Aplicativos*; na primeira vez, clique direito > *Abrir*. |
+| macOS (Intel) | [FortrekPlus-1.1.1-macos-x64.zip](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/FortrekPlus-1.1.1-macos-x64.zip) | Igual ao Apple Silicon. |
 
-Os checksums SHA-256 estão em [SHA256SUMS.txt](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.0/SHA256SUMS.txt).
+Os checksums SHA-256 estão em [SHA256SUMS.txt](https://github.com/geantrevisan/FortrekPlus/releases/download/v1.1.1/SHA256SUMS.txt).
 
 ### Atualização automática
 
