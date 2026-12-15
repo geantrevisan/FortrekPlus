@@ -234,7 +234,7 @@ public partial class App : Application
                 args.Cancel = true;
                 if (_vm!.Options.CloseToTray)
                 {
-                    _window.Hide();
+                    HideToTray();
                     await _vm.FlushAsync();
                 }
                 else
@@ -242,10 +242,29 @@ public partial class App : Application
                     await ExitAsync();
                 }
             };
+            // minimizing also goes to the tray (no taskbar button left behind)
+            _window.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Window.WindowStateProperty && _window.WindowState == WindowState.Minimized
+                    && _vm!.Options.CloseToTray && !_exiting)
+                    HideToTray();
+            };
         }
         _window.Show();
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
         _window.Activate();
+    }
+
+    private void HideToTray()
+    {
+        if (_window is null) return;
+        _window.Hide();
+        _window.WindowState = WindowState.Normal; // shown again restored, not minimized
+        if (_vm!.Options.TrayNoticeShown) return;
+        _vm.Options.TrayNoticeShown = true;
+        _vm.Save();
+        _notifier.Show("Fortrek Plus continua na bandeja",
+            "Ele segue rodando para trocar perfis e avisar da bateria. Para encerrar, clique com o botão direito no ícone da bandeja e escolha Sair.", false);
     }
 
     private async Task ExitAsync()

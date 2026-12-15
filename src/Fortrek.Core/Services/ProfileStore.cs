@@ -21,6 +21,8 @@ public sealed class AppOptions
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; }
     public bool CloseToTray { get; set; } = true;
+    /// <summary>The "still running in the tray" notice was shown once.</summary>
+    public bool TrayNoticeShown { get; set; }
     public bool AutoSwitchProfiles { get; set; } = true;
     public bool ShowOsd { get; set; } = true;
     /// <summary>Charging speed learned from previous charges (% per minute).</summary>

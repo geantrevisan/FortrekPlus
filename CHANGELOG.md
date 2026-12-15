@@ -1,5 +1,10 @@
 # Novidades
 
+## 1.1.4
+
+- **Corrige a 1.1.3 abrindo a janela da 1.1.2:** no Windows, a versão nova confundia o instalador (que também se chama "Fortrek Plus") com uma cópia do app já atualizada e desistia de fechar a antiga. Agora ela reconhece só o executável do app e fecha a versão antiga na hora, sem mostrar a janela dela antes.
+- **Minimizar também vai para a bandeja**, como fechar: a janela some da barra de tarefas e o app continua rodando. Na primeira vez aparece um aviso explicando que ele está na bandeja e como encerrar (botão direito no ícone → Sair).
+
 ## 1.1.3
 
 - **Corrige "continua na 1.1.0" depois de atualizar:** o Fortrek Plus fica na bandeja, e abrir a versão nova só mostrava a janela da antiga que ainda estava rodando. Agora, ao abrir uma versão mais nova, a antiga é fechada e a nova assume.
