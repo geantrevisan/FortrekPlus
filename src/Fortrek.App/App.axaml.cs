@@ -18,6 +18,10 @@ public partial class App : Application
     private MainWindow? _window;
     private Views.OsdWindow? _osd;
     private readonly Notifier _notifier = new();
+    private DispatcherTimer? _updateTimer;
+    private Views.UpdateWindow? _updateWindow;
+    private UpdateInfo? _pendingUpdate;
+    private string? _notifiedUpdate;
     private bool _exiting;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -46,6 +50,8 @@ public partial class App : Application
         _tray.OpenRequested += (_, _) => ShowMainWindow();
         _tray.ExitRequested += async (_, _) => await ExitAsync();
         _tray.ProfileRequested += async (_, name) => await _vm.ActivateByNameAsync(name);
+        _tray.UpdateRequested += async (_, _) => await CheckForUpdatesInteractiveAsync();
+        _vm.UpdateCheckRequested += async (_, _) => await CheckForUpdatesInteractiveAsync();
         _vm.TrayStateChanged += (_, _) => UpdateTray();
         _vm.Notification += (_, n) => _notifier.Show(n.Title, n.Text, n.Warning);
         _osd = new Views.OsdWindow();
@@ -72,8 +78,97 @@ public partial class App : Application
             return;
         }
 
-        var startHidden = args.Contains("--tray") || _vm.Options.StartMinimized;
+        StartUpdateChecks();
+        // after an update the new version opens its window so the user sees it worked
+        var startHidden = !args.Contains("--updated") && (args.Contains("--tray") || _vm.Options.StartMinimized);
         if (!startHidden) ShowMainWindow();
+    }
+
+    // ---------- updates ----------
+
+    /// <summary>Checks GitHub shortly after startup and then every 6 hours (at most once every 20 hours).</summary>
+    private void StartUpdateChecks()
+    {
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _updateTimer.Tick += async (_, _) =>
+        {
+            _updateTimer.Interval = TimeSpan.FromHours(6);
+            await CheckForUpdatesInBackgroundAsync();
+        };
+        _updateTimer.Start();
+    }
+
+    private async Task CheckForUpdatesInBackgroundAsync()
+    {
+        var options = _vm!.Options;
+        if (!options.AutoCheckUpdates || _updateWindow is not null) return;
+        if (options.LastUpdateCheckUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromHours(20) && _pendingUpdate is null) return;
+        try
+        {
+            var info = await UpdateService.CheckAsync();
+            options.LastUpdateCheckUtc = DateTime.UtcNow;
+            _vm.Save();
+            SetPendingUpdate(info);
+            if (info is null || info.VersionText == options.SkippedUpdateVersion || _notifiedUpdate == info.VersionText) return;
+            _notifiedUpdate = info.VersionText;
+            _notifier.Show("Fortrek Plus " + info.VersionText,
+                "Nova versão disponível. Atualize pelo menu da bandeja ou em Ajustes e backup.", false);
+        }
+        catch (Exception)
+        {
+            // offline, proxy, GitHub rate limit…: try again on the next round, silently
+        }
+    }
+
+    /// <summary>Settings button / tray item: always answers, even when there is nothing new.</summary>
+    private async Task CheckForUpdatesInteractiveAsync()
+    {
+        if (_updateWindow is not null)
+        {
+            _updateWindow.Activate();
+            return;
+        }
+        try
+        {
+            var info = _pendingUpdate ?? await UpdateService.CheckAsync();
+            _vm!.Options.LastUpdateCheckUtc = DateTime.UtcNow;
+            _vm.Save();
+            SetPendingUpdate(info);
+            if (info is null)
+            {
+                _vm.StatusMessage = $"Você já está usando a versão mais recente ({UpdateService.Format(UpdateService.CurrentVersion)}).";
+                return;
+            }
+            ShowUpdate(info); // a manual check also offers a version that was skipped before
+        }
+        catch (Exception ex)
+        {
+            _vm!.StatusMessage = "Não foi possível verificar atualizações agora: " + ex.Message;
+        }
+    }
+
+    private void SetPendingUpdate(UpdateInfo? info)
+    {
+        _pendingUpdate = info;
+        _vm!.AvailableUpdate = info?.VersionText;
+        _tray?.SetUpdate(info?.VersionText);
+    }
+
+    private void ShowUpdate(UpdateInfo info)
+    {
+        var window = new Views.UpdateWindow(info, ExitAsync);
+        _updateWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (window.Skipped)
+            {
+                _vm!.Options.SkippedUpdateVersion = info.VersionText;
+                _vm.Save();
+            }
+            _updateWindow = null;
+        };
+        window.Show();
+        window.Activate();
     }
 
     /// <summary>Diagnostics: renders every page to PNG files in <paramref name="folder"/> and exits.</summary>
@@ -147,6 +242,7 @@ public partial class App : Application
             await _vm.FlushAsync();
             await _vm.DisposeAsync();
         }
+        _updateTimer?.Stop();
         _watcher?.Dispose();
         _tray?.Dispose();
         _osd?.Close();

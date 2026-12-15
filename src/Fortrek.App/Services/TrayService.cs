@@ -17,6 +17,7 @@ public sealed class TrayService : IDisposable
     private readonly NativeMenuItem _profiles = new("Perfil") { Menu = new NativeMenu() };
     private readonly NativeMenuItem _dpi = new("DPI") { Menu = new NativeMenu() };
     private readonly NativeMenuItem _rate = new("Taxa de atualização") { Menu = new NativeMenu() };
+    private readonly NativeMenuItem _update = new("Atualizar") { IsVisible = false };
     private string _lastKey = "";
 
     /// <summary>Filled when the menu opens: (label, checked, action).</summary>
@@ -26,6 +27,14 @@ public sealed class TrayService : IDisposable
     public event EventHandler? OpenRequested;
     public event EventHandler? ExitRequested;
     public event EventHandler<string>? ProfileRequested;
+    public event EventHandler? UpdateRequested;
+
+    /// <summary>Shows "Atualizar para x.y.z…" in the menu, or hides it (null).</summary>
+    public void SetUpdate(string? version)
+    {
+        _update.Header = version is null ? "Atualizar" : $"Atualizar para {version}…";
+        _update.IsVisible = version is not null;
+    }
 
     public TrayService()
     {
@@ -33,6 +42,7 @@ public sealed class TrayService : IDisposable
         open.Click += (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty);
         var exit = new NativeMenuItem("Sair");
         exit.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
+        _update.Click += (_, _) => UpdateRequested?.Invoke(this, EventArgs.Empty);
 
         var menu = new NativeMenu();
         menu.Items.Add(_status);
@@ -41,6 +51,7 @@ public sealed class TrayService : IDisposable
         menu.Items.Add(_dpi);
         menu.Items.Add(_rate);
         menu.Items.Add(open);
+        menu.Items.Add(_update);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(exit);
         menu.Opening += (_, _) => RefreshQuickMenus();

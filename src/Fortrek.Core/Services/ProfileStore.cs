@@ -27,6 +27,11 @@ public sealed class AppOptions
     public double LearnedChargeRate { get; set; } = ChargeEstimator.DefaultRate;
     public int LowBatteryPercent { get; set; } = 15;
     public string DefaultProfile { get; set; } = "Padrão";
+    /// <summary>Look for a new release on GitHub about once a day.</summary>
+    public bool AutoCheckUpdates { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
+    /// <summary>A version the user chose to skip ("1.2.0"); a newer one is offered again.</summary>
+    public string? SkippedUpdateVersion { get; set; }
 }
 
 public sealed class ProfileDocument

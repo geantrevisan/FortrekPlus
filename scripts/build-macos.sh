@@ -9,11 +9,15 @@
 set -euo pipefail
 
 install=0
+build=1
 rid=""
+version=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --install) install=1 ;;
         --rid) rid="$2"; shift ;;
+        --version) version="$2"; shift ;;
+        --no-build) build=0 ;;  # usa o que já está em publish/<rid>
         *) echo "Opção desconhecida: $1" >&2; exit 2 ;;
     esac
     shift
@@ -25,10 +29,12 @@ fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 publish="$root/publish/$rid"
 app="$root/publish/Fortrek Plus.app"
-version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$root/src/Fortrek.App/Fortrek.App.csproj")"
+[ -n "$version" ] || version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$root/src/Fortrek.App/Fortrek.App.csproj")"
 
-echo "Compilando (Release, $rid)..."
-dotnet publish "$root/src/Fortrek.App/Fortrek.App.csproj" -c Release -r "$rid" -o "$publish" --nologo -v q
+if [ "$build" = 1 ]; then
+    echo "Compilando (Release, $rid)..."
+    dotnet publish "$root/src/Fortrek.App/Fortrek.App.csproj" -c Release -r "$rid" -p:Version="$version" -o "$publish" --nologo -v q
+fi
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

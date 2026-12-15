@@ -80,6 +80,20 @@
                 <StackPanel>
                     <TextBlock Text="Sobre" Classes="h2" />
                     <TextBlock Classes="caption" Text="{Binding AboutText}" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="label" Text="{Binding UpdateText}" />
+                            <TextBlock Classes="caption" Text="As novas versões são publicadas nas releases do GitHub." />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="{Binding UpdateButtonText}" Command="{Binding CheckUpdatesCommand}"
+                                Classes.primary="{Binding HasUpdate}" VerticalAlignment="Center" />
+                    </Grid>
+                    <CheckBox Theme="{StaticResource Switch}" IsChecked="{Binding AutoCheckUpdates}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Verificar atualizações automaticamente" />
+                            <TextBlock Text="Uma vez por dia; avisa quando houver versão nova, nada é instalado sem você confirmar." Classes="caption" />
+                        </StackPanel>
+                    </CheckBox>
                 </StackPanel>
             </Border>
         </StackPanel>
