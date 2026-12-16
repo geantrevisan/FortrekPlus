@@ -62,8 +62,35 @@ public sealed class TrayService : IDisposable
 
         Update(null, false, "Fortrek Plus");
         _icon.IsVisible = true;
+        // Avalonia only creates the real notification-area icon for icons registered on the application
+        if (Application.Current is { } app)
+        {
+            var icons = TrayIcon.GetIcons(app);
+            if (icons is null) TrayIcon.SetIcons(app, new TrayIcons { _icon });
+            else icons.Add(_icon);
+        }
         // the menus are also refreshed eagerly: some Linux trays never send Opening
         RefreshQuickMenus();
+    }
+
+    /// <summary>
+    /// True when the platform gave us an icon in the notification area / menu bar. Without one the window must
+    /// not hide, or the app would keep running with no way back to it.
+    /// </summary>
+    public bool IsAvailable
+    {
+        get
+        {
+            try
+            {
+                return typeof(TrayIcon).GetProperty("Impl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    ?.GetValue(_icon) is not null;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
     }
 
     public void RefreshQuickMenus()
@@ -159,6 +186,7 @@ public sealed class TrayService : IDisposable
         if (_disposed) return;
         _disposed = true;
         _icon.IsVisible = false;
+        if (Application.Current is { } app) TrayIcon.GetIcons(app)?.Remove(_icon);
         _icon.Dispose();
     }
 }

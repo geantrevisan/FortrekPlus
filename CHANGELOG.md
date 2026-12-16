@@ -1,5 +1,10 @@
 # Novidades
 
+## 1.1.5
+
+- **O ícone da bandeja voltou a aparecer** (Windows, Linux e macOS). Ele nunca era criado de fato, então fechar ou minimizar escondia a janela e o app ficava rodando sem ícone, sem jeito de reabrir — por isso versões antigas pareciam "continuar abertas" escondidas.
+- Se o sistema não tiver área de notificação, o app não se esconde mais: minimizar fica na barra de tarefas e fechar encerra.
+
 ## 1.1.4
 
 - **Corrige a 1.1.3 abrindo a janela da 1.1.2:** no Windows, a versão nova confundia o instalador (que também se chama "Fortrek Plus") com uma cópia do app já atualizada e desistia de fechar a antiga. Agora ela reconhece só o executável do app e fecha a versão antiga na hora, sem mostrar a janela dela antes.

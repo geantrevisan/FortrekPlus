@@ -86,7 +86,7 @@ public partial class App : Application
             _notifier.Show("Fortrek Plus — atualização não aplicada", updateError, true);
         }
         // after an update the new version opens its window so the user sees it worked
-        var startHidden = !args.Contains("--updated") && (args.Contains("--tray") || _vm.Options.StartMinimized);
+        var startHidden = !args.Contains("--updated") && _tray.IsAvailable && (args.Contains("--tray") || _vm.Options.StartMinimized);
         if (!startHidden) ShowMainWindow();
     }
 
@@ -232,7 +232,7 @@ public partial class App : Application
             {
                 if (_exiting) return;
                 args.Cancel = true;
-                if (_vm!.Options.CloseToTray)
+                if (_vm!.Options.CloseToTray && _tray?.IsAvailable == true)
                 {
                     HideToTray();
                     await _vm.FlushAsync();
@@ -246,7 +246,7 @@ public partial class App : Application
             _window.PropertyChanged += (_, e) =>
             {
                 if (e.Property == Window.WindowStateProperty && _window.WindowState == WindowState.Minimized
-                    && _vm!.Options.CloseToTray && !_exiting)
+                    && _vm!.Options.CloseToTray && _tray?.IsAvailable == true && !_exiting)
                     HideToTray();
             };
         }
